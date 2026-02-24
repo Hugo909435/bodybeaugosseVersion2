@@ -1,0 +1,70 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ExerciseController;
+use App\Http\Controllers\SessionController;
+use App\Http\Controllers\StatsController;
+use App\Http\Controllers\WeekPlanController;
+use App\Http\Controllers\WorkoutLogController;
+use App\Models\WeekPlan;
+use App\Models\WorkoutSession;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+// ─── Dashboard ─────────────────────────────────────────────
+Route::get('/', function () {
+    $sessions = WorkoutSession::where('user_id', Auth::id())
+        ->with(['sessionExercises.exercise'])
+        ->orderBy('order')
+        ->get();
+
+    $weekPlan = WeekPlan::where('user_id', Auth::id())
+        ->with('session')
+        ->get()
+        ->keyBy('day');
+
+    return Inertia::render('Home', [
+        'sessions' => $sessions,
+        'weekPlan' => $weekPlan,
+        'user'     => Auth::user(),
+    ]);
+})->middleware('auth');
+
+// ─── Planning ──────────────────────────────────────────────
+Route::get('/planning', function () {
+    $sessions = WorkoutSession::where('user_id', Auth::id())->orderBy('order')->get();
+    $weekPlan = WeekPlan::where('user_id', Auth::id())->with('session')->get()->keyBy('day');
+    return Inertia::render('Planning', [
+        'sessions' => $sessions,
+        'weekPlan' => $weekPlan,
+        'user'     => Auth::user(),
+    ]);
+})->middleware('auth');
+
+// ─── Sessions & Exercices & Planning ───────────────────────
+Route::middleware('auth')->group(function () {
+    Route::resource('sessions', SessionController::class)
+         ->except(['index', 'show']);
+
+    Route::get('/exercises', [ExerciseController::class, 'index'])->name('exercises.index');
+    Route::post('/exercises', [ExerciseController::class, 'store'])->name('exercises.store');
+    Route::delete('/exercises/{exercise}', [ExerciseController::class, 'destroy'])->name('exercises.destroy');
+
+    Route::post('/week-plan', [WeekPlanController::class, 'update'])->name('week-plan.update');
+
+    Route::get('/stats', [StatsController::class, 'index']);
+
+    Route::post('/workout-logs', [WorkoutLogController::class, 'store']);
+    Route::get('/workout-logs/{log}', [WorkoutLogController::class, 'show']);
+    Route::patch('/workout-logs/{log}/finish', [WorkoutLogController::class, 'finish']);
+    Route::get('/exercises/{exerciseId}/history', [WorkoutLogController::class, 'exerciseHistory']);
+});
+
+// ─── Auth ──────────────────────────────────────────────────
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth');

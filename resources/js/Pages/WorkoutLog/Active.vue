@@ -1,0 +1,352 @@
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useForm } from '@inertiajs/vue3';
+import AppLayout from '@/Layouts/AppLayout.vue';
+
+const props = defineProps({
+    log:  Object,
+    user: Object,
+    prs:  Object, // { exercise_id: max_weight }
+});
+
+// Deep-clone exercises — chaque alternative a ses propres séries indépendantes
+const exercises = ref(
+    props.log.exercises.map(e => {
+        const baseSets = e.sets.map(s => ({ ...s }));
+        const alts     = e.alternatives ?? [];
+        // _options[0] = exercice principal, _options[1..n] = alternatives
+        const options  = [
+            { exercise_id: e.exercise_id, exercise_name: e.exercise_name, sets: baseSets },
+            ...alts.map(alt => ({
+                exercise_id:   alt.exercise_id ?? alt.id,
+                exercise_name: alt.name,
+                // Utilise les séries pré-remplies du serveur si disponibles, sinon séries vierges
+                sets: (alt.sets?.length)
+                    ? alt.sets.map(s => ({ ...s }))
+                    : baseSets.map(s => ({ ...s, done: false, weight: '' })),
+            })),
+        ];
+        return {
+            id:            e.id,
+            exercise_id:   e.exercise_id,
+            exercise_name: e.exercise_name,
+            sets:          baseSets,
+            position_tip:  e.position_tip,
+            tip:           e.tip,
+            alternatives:  alts,
+            _optIdx:       0,
+            _options:      options,
+        };
+    })
+);
+
+// ── Alternatives ───────────────────────────────────────────────
+function switchAlt(ex, newIdx) {
+    // Sauvegarde les séries actuelles avant de changer
+    ex._options[ex._optIdx].sets = ex.sets.map(s => ({ ...s }));
+    const opt        = ex._options[newIdx];
+    ex._optIdx       = newIdx;
+    ex.exercise_id   = opt.exercise_id;
+    ex.exercise_name = opt.exercise_name;
+    ex.sets          = opt.sets;
+}
+function prevAlt(ex) { if (ex._optIdx > 0) switchAlt(ex, ex._optIdx - 1); }
+function nextAlt(ex) { if (ex._optIdx < ex._options.length - 1) switchAlt(ex, ex._optIdx + 1); }
+
+function doneCount(ex) { return ex.sets.filter(s => s.done).length; }
+
+// ── Notification nouveau PR ────────────────────────────────────
+const prToast = ref(null);
+let prTimer   = null;
+
+function toggleDone(ex, s) {
+    s.done = !s.done;
+    if (s.done && s.weight && parseFloat(s.weight) > 0) {
+        const w  = parseFloat(s.weight);
+        const pr = props.prs?.[ex.exercise_id] ?? 0;
+        if (w > pr) {
+            clearTimeout(prTimer);
+            prToast.value = { name: ex.exercise_name, weight: w };
+            prTimer = setTimeout(() => { prToast.value = null; }, 3500);
+        }
+    }
+}
+
+// ── Timer ─────────────────────────────────────────────────────
+const elapsed = ref('00:00');
+let timerInterval = null;
+function updateTimer() {
+    const diff = Math.floor((Date.now() - new Date(props.log.started_at).getTime()) / 1000);
+    const m = String(Math.floor(diff / 60)).padStart(2, '0');
+    const s = String(diff % 60).padStart(2, '0');
+    elapsed.value = `${m}:${s}`;
+}
+onMounted(() => { updateTimer(); timerInterval = setInterval(updateTimer, 1000); });
+onUnmounted(() => clearInterval(timerInterval));
+
+// ── Finish ────────────────────────────────────────────────────
+const form = useForm({});
+function finish() {
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(props.log.started_at).getTime()) / 1000));
+    form.transform(() => ({
+        exercises: exercises.value.map(e => ({
+            id:            e.id,
+            exercise_id:   e.exercise_id,
+            exercise_name: e.exercise_name,
+            sets:          e.sets,
+        })),
+        elapsed_seconds: elapsedSeconds,
+    })).patch(`/workout-logs/${props.log.id}/finish`);
+}
+
+const sessionColor = computed(() => props.log.session?.color ?? '#00C97A');
+
+// ── Historique bottom sheet ───────────────────────────────────
+const historyPanel = ref({ open: false, exerciseName: '', exerciseId: null, data: [], loading: false });
+
+async function openHistory(ex) {
+    historyPanel.value = { open: true, exerciseName: ex.exercise_name, exerciseId: ex.exercise_id, data: [], loading: true };
+    try {
+        const res = await fetch(`/exercises/${ex.exercise_id}/history`);
+        historyPanel.value.data = await res.json();
+    } finally {
+        historyPanel.value.loading = false;
+    }
+}
+function closeHistory() { historyPanel.value.open = false; }
+
+function formatDate(dateStr) {
+    if (!dateStr) return '';
+    return new Date(dateStr).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' });
+}
+</script>
+
+<template>
+    <AppLayout :user="user" :hideTabs="true">
+
+        <!-- ── Header compact ─────────────────────────────── -->
+        <div style="margin-bottom:20px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+                <div style="width:10px;height:10px;border-radius:50%;animation:pulse 2s infinite;"
+                     :style="`background:${sessionColor}`"></div>
+                <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:2px;color:#666;">En cours</span>
+            </div>
+            <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;line-height:1;">
+                {{ log.session?.name ?? 'Séance' }}
+            </h1>
+        </div>
+
+        <!-- ── Exercices ───────────────────────────────────── -->
+        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:100px;">
+            <div v-for="ex in exercises" :key="ex.id"
+                 style="background:#161616;border-radius:16px;overflow:hidden;"
+                 :style="`border-left:4px solid ${sessionColor}`">
+
+                <!-- Card header -->
+                <div style="padding:14px 14px 10px;display:flex;align-items:center;gap:8px;">
+                    <span style="font-weight:700;font-size:1rem;flex:1;line-height:1.3;">
+                        {{ ex.exercise_name }}
+                    </span>
+                    <!-- Badge séries -->
+                    <span style="font-size:0.72rem;font-weight:700;padding:4px 10px;border-radius:20px;white-space:nowrap;flex-shrink:0;"
+                          :style="`background:${sessionColor}22;color:${sessionColor};border:1px solid ${sessionColor}44`">
+                        {{ doneCount(ex) }}/{{ ex.sets.length }}
+                    </span>
+                    <!-- Bouton historique -->
+                    <button @click="openHistory(ex)"
+                            style="background:#1a1a1a;border:1px solid #222;color:#888;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;"
+                            title="Voir l'historique">
+                        📊
+                    </button>
+                </div>
+
+                <!-- Alternatives navigation -->
+                <div v-if="ex._options.length > 1"
+                     style="display:flex;align-items:center;gap:8px;padding:0 14px 10px;">
+                    <button @click="prevAlt(ex)"
+                            :disabled="ex._optIdx === 0"
+                            style="background:#222;border:none;color:#ccc;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;"
+                            :style="ex._optIdx === 0 ? 'opacity:0.2;' : ''">‹</button>
+                    <span style="font-size:0.7rem;color:#666;flex:1;text-align:center;">
+                        Alt {{ ex._optIdx + 1 }} / {{ ex._options.length }}
+                    </span>
+                    <button @click="nextAlt(ex)"
+                            :disabled="ex._optIdx === ex._options.length - 1"
+                            style="background:#222;border:none;color:#ccc;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;"
+                            :style="ex._optIdx === ex._options.length - 1 ? 'opacity:0.2;' : ''">›</button>
+                </div>
+
+                <!-- En-tête tableau séries -->
+                <div style="display:grid;grid-template-columns:28px 1fr 1fr 52px;gap:6px;padding:0 14px 8px;font-size:0.62rem;text-transform:uppercase;letter-spacing:1px;color:#444;">
+                    <span style="text-align:center;">#</span>
+                    <span>Poids</span>
+                    <span>Reps</span>
+                    <span style="text-align:center;">OK</span>
+                </div>
+
+                <!-- Séries -->
+                <div v-for="s in ex.sets" :key="s.set"
+                     style="display:grid;grid-template-columns:28px 1fr 1fr 52px;gap:6px;align-items:center;padding:8px 14px;border-top:1px solid #1a1a1a;transition:background 0.15s;"
+                     :style="s.done ? 'background:#00C97A0D;' : ''">
+
+                    <span style="font-size:0.8rem;font-weight:700;text-align:center;"
+                          :style="s.done ? 'color:#00C97A' : 'color:#444'">{{ s.set }}</span>
+
+                    <input v-model="s.weight"
+                           type="number" min="0" step="0.5" placeholder="kg"
+                           style="background:#111;border-radius:8px;padding:10px 8px;color:#F0F0F0;font-size:16px;width:100%;outline:none;text-align:center;"
+                           :style="s.done ? 'border:1.5px solid #00C97A44;background:#00C97A0A;' : 'border:1px solid #222;'">
+
+                    <input v-model="s.reps"
+                           type="text" placeholder="reps"
+                           style="background:#111;border-radius:8px;padding:10px 8px;color:#F0F0F0;font-size:16px;width:100%;outline:none;text-align:center;"
+                           :style="s.done ? 'border:1.5px solid #00C97A44;background:#00C97A0A;' : 'border:1px solid #222;'">
+
+                    <button @click="toggleDone(ex, s)"
+                            style="width:44px;height:44px;border-radius:10px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;margin:0 auto;transition:all 0.15s;font-size:1.1rem;"
+                            :style="s.done ? 'background:#00C97A;color:#000;' : 'background:#1e1e1e;color:#444;border:1.5px solid #2a2a2a;'">
+                        ✓
+                    </button>
+                </div>
+
+                <!-- Tips -->
+                <div v-if="ex.position_tip || ex.tip"
+                     style="padding:10px 14px 14px;font-size:0.78rem;color:#666;line-height:1.6;border-top:1px solid #1a1a1a;">
+                    <div v-if="ex.position_tip">📍 <span style="color:#999;">{{ ex.position_tip }}</span></div>
+                    <div v-if="ex.tip" :style="ex.position_tip ? 'margin-top:3px' : ''">💡 <span style="color:#999;">{{ ex.tip }}</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Barre sticky bas ────────────────────────────── -->
+        <div style="position:fixed;bottom:0;left:0;right:0;padding:10px 14px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;z-index:20;">
+            <div style="background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;">Durée</span>
+                <span style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:#F0F0F0;line-height:1;">{{ elapsed }}</span>
+            </div>
+            <button @click="finish" :disabled="form.processing"
+                    style="flex:1;background:#00C97A;color:#000;border:none;padding:14px;border-radius:14px;font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;cursor:pointer;transition:opacity 0.2s;box-shadow:0 0 20px rgba(0,201,122,0.3);"
+                    :style="form.processing ? 'opacity:0.5;cursor:not-allowed' : ''">
+                TERMINER ✓
+            </button>
+        </div>
+
+        <!-- ── Overlay historique ──────────────────────────── -->
+        <transition name="fade">
+            <div v-if="historyPanel.open"
+                 style="position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:40;"
+                 @click="closeHistory"></div>
+        </transition>
+
+        <!-- ── Bottom sheet historique ────────────────────── -->
+        <transition name="sheet">
+            <div v-if="historyPanel.open"
+                 style="position:fixed;bottom:0;left:0;right:0;z-index:50;background:#111;border-radius:24px 24px 0 0;max-height:75vh;display:flex;flex-direction:column;">
+
+                <!-- Handle -->
+                <div style="padding:14px 0 6px;display:flex;justify-content:center;flex-shrink:0;">
+                    <div style="width:36px;height:4px;background:#2a2a2a;border-radius:2px;"></div>
+                </div>
+
+                <!-- Header -->
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 20px 14px;border-bottom:1px solid #1a1a1a;flex-shrink:0;">
+                    <div>
+                        <div style="font-size:0.58rem;text-transform:uppercase;letter-spacing:2px;color:#444;margin-bottom:4px;">Mes performances</div>
+                        <h3 style="font-family:'Bebas Neue',sans-serif;font-size:1.35rem;letter-spacing:2px;line-height:1.1;">
+                            {{ historyPanel.exerciseName }}
+                        </h3>
+                    </div>
+                    <button @click="closeHistory"
+                            style="background:#1a1a1a;border:none;color:#777;width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 20px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));">
+
+                    <div v-if="historyPanel.loading"
+                         style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:36px 0;">
+                        <div class="spinner"></div>
+                        <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:1px;color:#444;">Chargement…</span>
+                    </div>
+
+                    <div v-else-if="historyPanel.data.length === 0"
+                         style="text-align:center;padding:36px 0;">
+                        <div style="font-size:2.5rem;margin-bottom:10px;">📊</div>
+                        <p style="font-size:0.82rem;color:#444;text-transform:uppercase;letter-spacing:1px;">Première fois ici</p>
+                        <p style="font-size:0.75rem;color:#333;margin-top:6px;">Termine la séance pour enregistrer tes perfs !</p>
+                    </div>
+
+                    <div v-else style="display:flex;flex-direction:column;gap:10px;">
+                        <div v-for="entry in historyPanel.data.filter(e => e.sets?.some(s => s.done))" :key="entry.id"
+                             style="background:#161616;border-radius:12px;padding:14px;border:1px solid #1a1a1a;">
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                                <span style="font-weight:600;font-size:0.88rem;">{{ formatDate(entry.log?.started_at) }}</span>
+                                <span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:#1a1a1a;color:#666;text-transform:uppercase;letter-spacing:1px;">
+                                    {{ entry.log?.session?.name ?? '—' }}
+                                </span>
+                            </div>
+
+                            <div v-if="entry.sets?.filter(s => s.done).length" style="display:flex;flex-direction:column;gap:6px;">
+                                <div v-for="s in entry.sets.filter(s => s.done)" :key="s.set"
+                                     style="display:flex;align-items:center;gap:10px;background:#0D0D0D;border-radius:8px;padding:8px 10px;">
+                                    <span style="font-size:0.65rem;font-weight:700;color:#00C97A;min-width:16px;">{{ s.set }}</span>
+                                    <span style="flex:1;font-size:0.9rem;">
+                                        <span v-if="s.weight" style="color:#F0F0F0;font-weight:600;">{{ s.weight }} kg</span>
+                                        <span v-else style="color:#3a3a3a;">— kg</span>
+                                        <span style="color:#333;margin:0 4px;">×</span>
+                                        <span style="color:#F0F0F0;font-weight:600;">{{ s.reps }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
+        <!-- ── Toast nouveau PR ───────────────────────── -->
+        <transition name="pr-slide">
+            <div v-if="prToast"
+                 style="position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:100;background:#1a1400;border:1.5px solid #FFD700;border-radius:14px;padding:12px 20px;display:flex;align-items:center;gap:10px;white-space:nowrap;box-shadow:0 0 30px rgba(255,215,0,0.3);">
+                <span style="font-size:1.4rem;">🏆</span>
+                <div>
+                    <div style="font-size:0.58rem;text-transform:uppercase;letter-spacing:2px;color:#FFD700;margin-bottom:1px;">Nouveau record !</div>
+                    <div style="font-weight:700;font-size:0.9rem;">{{ prToast.weight }} kg — {{ prToast.name }}</div>
+                </div>
+            </div>
+        </transition>
+
+    </AppLayout>
+</template>
+
+<style scoped>
+@keyframes pulse {
+    0%, 100% { opacity:1; transform:scale(1); }
+    50%       { opacity:0.5; transform:scale(0.8); }
+}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button { opacity:1; }
+
+.fade-enter-active, .fade-leave-active { transition:opacity 0.22s; }
+.fade-enter-from, .fade-leave-to { opacity:0; }
+
+.pr-slide-enter-active { animation: prIn 0.35s cubic-bezier(0.34,1.56,0.64,1); }
+.pr-slide-leave-active { animation: prOut 0.3s ease-in forwards; }
+@keyframes prIn  { from { opacity:0; transform:translateX(-50%) translateY(-16px) scale(0.9); } to { opacity:1; transform:translateX(-50%) translateY(0) scale(1); } }
+@keyframes prOut { from { opacity:1; } to { opacity:0; transform:translateX(-50%) translateY(-8px); } }
+
+.sheet-enter-active, .sheet-leave-active { transition:transform 0.3s cubic-bezier(0.32,0.72,0,1); }
+.sheet-enter-from, .sheet-leave-to { transform:translateY(100%); }
+
+.spinner {
+    width:26px; height:26px;
+    border:2.5px solid #1e1e1e;
+    border-top-color:#00C97A;
+    border-radius:50%;
+    animation:spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
