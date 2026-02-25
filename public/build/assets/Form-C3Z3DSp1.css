@@ -1,0 +1,1 @@
+@keyframes fadeUp{0%{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}input,textarea,select{font-family:DM Sans,sans-serif}input::placeholder,textarea::placeholder{color:#555}

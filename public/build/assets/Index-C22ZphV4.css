@@ -1,0 +1,1 @@
+@keyframes fadeUp{0%{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}select option{background:#161616}input::placeholder{color:#555}input:focus,select:focus{border-color:#e8372a!important;outline:none}
