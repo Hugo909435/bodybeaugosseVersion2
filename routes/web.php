@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BodyWeightController;
+use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
+use App\Http\Controllers\SupplementController;
+use App\Models\Supplement;
+use App\Models\SupplementLog;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\WeekPlanController;
@@ -24,10 +29,23 @@ Route::get('/', function () {
         ->get()
         ->keyBy('day');
 
+    $today = now()->toDateString();
+    $supplements = Supplement::where('user_id', Auth::id())
+        ->orderBy('created_at')
+        ->get()
+        ->map(fn($s) => [
+            'id'          => $s->id,
+            'name'        => $s->name,
+            'taken_today' => SupplementLog::where('supplement_id', $s->id)
+                ->where('taken_on', $today)
+                ->exists(),
+        ]);
+
     return Inertia::render('Home', [
-        'sessions' => $sessions,
-        'weekPlan' => $weekPlan,
-        'user'     => Auth::user(),
+        'sessions'    => $sessions,
+        'weekPlan'    => $weekPlan,
+        'user'        => Auth::user(),
+        'supplements' => $supplements,
     ]);
 })->middleware('auth');
 
@@ -55,6 +73,18 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/stats', [StatsController::class, 'index']);
 
+    Route::get('/friends', [FriendController::class, 'index']);
+    Route::post('/friends', [FriendController::class, 'store']);
+    Route::post('/friends/{friendship}/accept', [FriendController::class, 'accept']);
+    Route::delete('/friends/{friendship}', [FriendController::class, 'destroy']);
+
+    Route::post('/body-weights', [BodyWeightController::class, 'store']);
+    Route::delete('/body-weights/{bodyWeight}', [BodyWeightController::class, 'destroy']);
+
+    Route::post('/supplements', [SupplementController::class, 'store']);
+    Route::delete('/supplements/{supplement}', [SupplementController::class, 'destroy']);
+    Route::post('/supplements/{supplement}/toggle', [SupplementController::class, 'toggle']);
+
     Route::post('/workout-logs', [WorkoutLogController::class, 'store']);
     Route::get('/workout-logs/{log}', [WorkoutLogController::class, 'show']);
     Route::patch('/workout-logs/{log}/finish', [WorkoutLogController::class, 'finish']);
@@ -65,6 +95,7 @@ Route::middleware('auth')->group(function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/register', [AuthController::class, 'register']);
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth');

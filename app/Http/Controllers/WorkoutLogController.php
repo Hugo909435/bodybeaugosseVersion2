@@ -151,8 +151,7 @@ class WorkoutLogController extends Controller
             ]);
         }
 
-        $elapsed = max(0, (int) $r->elapsed_seconds);
-        $log->update(['finished_at' => $log->started_at->copy()->addSeconds($elapsed)]);
+        $log->update(['finished_at' => now()]);
 
         return redirect('/');
     }

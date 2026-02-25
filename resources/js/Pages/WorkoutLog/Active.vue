@@ -11,8 +11,8 @@ const props = defineProps({
 
 // Deep-clone exercises — chaque alternative a ses propres séries indépendantes
 const exercises = ref(
-    props.log.exercises.map(e => {
-        const baseSets = e.sets.map(s => ({ ...s }));
+    (props.log.exercises ?? []).map(e => {
+        const baseSets = (e.sets ?? []).map(s => ({ ...s }));
         const alts     = e.alternatives ?? [];
         // _options[0] = exercice principal, _options[1..n] = alternatives
         const options  = [
@@ -56,15 +56,20 @@ function nextAlt(ex) { if (ex._optIdx < ex._options.length - 1) switchAlt(ex, ex
 function doneCount(ex) { return ex.sets.filter(s => s.done).length; }
 
 // ── Notification nouveau PR ────────────────────────────────────
-const prToast = ref(null);
-let prTimer   = null;
+const prToast   = ref(null);
+const sessionPrs = ref({}); // meilleur poids atteint dans cette séance par exercise_id
+let prTimer     = null;
 
 function toggleDone(ex, s) {
     s.done = !s.done;
+    if (s.done) startRest();
     if (s.done && s.weight && parseFloat(s.weight) > 0) {
-        const w  = parseFloat(s.weight);
-        const pr = props.prs?.[ex.exercise_id] ?? 0;
-        if (w > pr) {
+        const w           = parseFloat(s.weight);
+        const historicalPr = props.prs?.[ex.exercise_id] ?? 0;
+        const sessionPr   = sessionPrs.value[ex.exercise_id] ?? 0;
+        const currentPr   = Math.max(historicalPr, sessionPr);
+        if (w > currentPr) {
+            sessionPrs.value[ex.exercise_id] = w;
             clearTimeout(prTimer);
             prToast.value = { name: ex.exercise_name, weight: w };
             prTimer = setTimeout(() => { prToast.value = null; }, 3500);
@@ -72,7 +77,7 @@ function toggleDone(ex, s) {
     }
 }
 
-// ── Timer ─────────────────────────────────────────────────────
+// ── Timer séance ───────────────────────────────────────────────
 const elapsed = ref('00:00');
 let timerInterval = null;
 function updateTimer() {
@@ -82,12 +87,40 @@ function updateTimer() {
     elapsed.value = `${m}:${s}`;
 }
 onMounted(() => { updateTimer(); timerInterval = setInterval(updateTimer, 1000); });
-onUnmounted(() => clearInterval(timerInterval));
+onUnmounted(() => { clearInterval(timerInterval); clearInterval(restInterval); });
+
+// ── Timer de repos ─────────────────────────────────────────────
+const REST_OPTIONS = [45, 60, 90, 120, 180];
+const restDuration = ref(90); // secondes par défaut
+const restRemaining = ref(0);
+const restActive = ref(false);
+let restInterval = null;
+
+function startRest() {
+    clearInterval(restInterval);
+    restRemaining.value = restDuration.value;
+    restActive.value = true;
+    restInterval = setInterval(() => {
+        restRemaining.value--;
+        if (restRemaining.value <= 0) {
+            restRemaining.value = 0;
+            restActive.value = false;
+            clearInterval(restInterval);
+        }
+    }, 1000);
+}
+function dismissRest() {
+    clearInterval(restInterval);
+    restActive.value = false;
+    restRemaining.value = 0;
+}
+function restDisplay(s) {
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 // ── Finish ────────────────────────────────────────────────────
 const form = useForm({});
 function finish() {
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - new Date(props.log.started_at).getTime()) / 1000));
     form.transform(() => ({
         exercises: exercises.value.map(e => ({
             id:            e.id,
@@ -95,7 +128,6 @@ function finish() {
             exercise_name: e.exercise_name,
             sets:          e.sets,
         })),
-        elapsed_seconds: elapsedSeconds,
     })).patch(`/workout-logs/${props.log.id}/finish`);
 }
 
@@ -217,6 +249,47 @@ function formatDate(dateStr) {
                 </div>
             </div>
         </div>
+
+        <!-- ── Timer de repos ──────────────────────────────── -->
+        <transition name="rest-slide">
+            <div v-if="restActive"
+                 style="position:fixed;bottom:0;left:0;right:0;z-index:21;padding-bottom:calc(82px + env(safe-area-inset-bottom,0px));">
+                <div style="margin:0 14px;background:#0D1A12;border:1.5px solid #00C97A44;border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:14px;backdrop-filter:blur(12px);">
+
+                    <!-- Countdown -->
+                    <div style="flex:1;">
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1.5px;color:#00C97A66;margin-bottom:2px;">Temps de repos</div>
+                        <div style="font-family:'Bebas Neue',sans-serif;font-size:2.2rem;letter-spacing:3px;color:#00C97A;line-height:1;">
+                            {{ restDisplay(restRemaining) }}
+                        </div>
+                        <!-- Barre de progression -->
+                        <div style="height:3px;background:#1a2a1e;border-radius:2px;margin-top:8px;overflow:hidden;">
+                            <div style="height:100%;background:#00C97A;border-radius:2px;transition:width 1s linear;"
+                                 :style="`width:${Math.round((restRemaining / restDuration) * 100)}%`"></div>
+                        </div>
+                    </div>
+
+                    <!-- Durée rapide -->
+                    <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">
+                        <div style="display:flex;gap:5px;">
+                            <button v-for="d in REST_OPTIONS" :key="d"
+                                    @click="restDuration = d; startRest()"
+                                    style="font-size:0.65rem;padding:4px 8px;border-radius:8px;border:1px solid;cursor:pointer;transition:all 0.15s;"
+                                    :style="restDuration === d
+                                        ? 'background:#00C97A;border-color:#00C97A;color:#000;font-weight:700;'
+                                        : 'background:transparent;border-color:#1e3a26;color:#00C97A88;'">
+                                {{ d >= 60 ? `${d/60}'` : `${d}"` }}
+                            </button>
+                        </div>
+                        <button @click="dismissRest"
+                                style="font-size:0.7rem;color:#555;background:none;border:none;cursor:pointer;text-decoration:underline;padding:2px 0;">
+                            Ignorer
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </transition>
 
         <!-- ── Barre sticky bas ────────────────────────────── -->
         <div style="position:fixed;bottom:0;left:0;right:0;padding:10px 14px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;z-index:20;">
@@ -340,6 +413,11 @@ input[type=number]::-webkit-outer-spin-button { opacity:1; }
 
 .sheet-enter-active, .sheet-leave-active { transition:transform 0.3s cubic-bezier(0.32,0.72,0,1); }
 .sheet-enter-from, .sheet-leave-to { transform:translateY(100%); }
+
+.rest-slide-enter-active { animation: restIn 0.3s cubic-bezier(0.34,1.3,0.64,1); }
+.rest-slide-leave-active { animation: restOut 0.2s ease-in forwards; }
+@keyframes restIn  { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+@keyframes restOut { from { opacity:1; } to { opacity:0; transform:translateY(10px); } }
 
 .spinner {
     width:26px; height:26px;

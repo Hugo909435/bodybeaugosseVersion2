@@ -1,13 +1,29 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
-    sessions: Array,
-    weekPlan: Object,
-    user:     Object,
+    sessions:    Array,
+    weekPlan:    Object,
+    user:        Object,
+    supplements: Array,
 });
+
+// ── Compléments ────────────────────────────────────────────────
+const suppOpen = ref(true);
+const suppForm = useForm({ name: '' });
+
+function addSupplement() {
+    if (!suppForm.name.trim()) return;
+    suppForm.post('/supplements', { onSuccess: () => suppForm.reset('name') });
+}
+function toggleSupplement(s) {
+    router.post(`/supplements/${s.id}/toggle`, {}, { preserveScroll: true });
+}
+function removeSupplement(s) {
+    router.delete(`/supplements/${s.id}`, { preserveScroll: true });
+}
 
 // ── Date / planning du jour ────────────────────────────────────
 const DAYS_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -314,6 +330,94 @@ function formatDate(dateStr) {
                 <span style="color:#444;font-size:1.1rem;">›</span>
             </a>
         </div>
+
+        <!-- ═══════════════════════════════════════════════
+             COMPLÉMENTS
+        ════════════════════════════════════════════════ -->
+        <section style="margin-top:28px;">
+
+            <!-- En-tête cliquable -->
+            <button @click="suppOpen = !suppOpen"
+                    style="width:100%;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;background:none;border:none;cursor:pointer;padding:0;">
+                <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:2px;color:#555;font-weight:600;">
+                    Compléments du jour
+                </span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span v-if="supplements.length > 0" style="font-size:0.7rem;color:#555;">
+                        {{ supplements.filter(s => s.taken_today).length }}/{{ supplements.length }}
+                    </span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
+                         style="transition:transform 0.25s;"
+                         :style="suppOpen ? 'transform:rotate(0deg)' : 'transform:rotate(-90deg)'">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </div>
+            </button>
+
+            <!-- Contenu pliable -->
+            <div v-show="suppOpen" style="overflow:hidden;">
+
+            <!-- Liste -->
+            <div style="background:#161616;border-radius:16px;overflow:hidden;border:1px solid #1e1e1e;margin-bottom:10px;">
+
+                <!-- Vide -->
+                <div v-if="supplements.length === 0"
+                     style="padding:20px 18px;display:flex;align-items:center;gap:12px;">
+                    <span style="font-size:1.4rem;">💊</span>
+                    <span style="font-size:0.8rem;color:#444;">Aucun complément — ajoute-en ci-dessous</span>
+                </div>
+
+                <!-- Lignes -->
+                <div v-for="(s, idx) in supplements" :key="s.id"
+                     style="display:flex;align-items:center;gap:12px;padding:14px 16px;transition:background 0.15s;"
+                     :style="[idx > 0 ? 'border-top:1px solid #1a1a1a;' : '', s.taken_today ? 'background:#00C97A06;' : '']">
+
+                    <!-- Checkbox -->
+                    <button @click="toggleSupplement(s)"
+                            style="width:26px;height:26px;border-radius:7px;border:none;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.15s;"
+                            :style="s.taken_today ? 'background:#00C97A;' : 'background:#1e1e1e;border:2px solid #2a2a2a;'">
+                        <svg v-if="s.taken_today" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </button>
+
+                    <!-- Nom -->
+                    <span style="flex:1;font-size:0.92rem;font-weight:600;transition:color 0.15s;"
+                          :style="s.taken_today ? 'color:#F0F0F0;' : 'color:#666;'">
+                        {{ s.name }}
+                    </span>
+
+                    <!-- Supprimer -->
+                    <button @click="removeSupplement(s)"
+                            style="background:none;border:none;color:#2a2a2a;cursor:pointer;padding:4px;display:flex;align-items:center;border-radius:6px;transition:color 0.15s;"
+                            @mouseenter="$event.currentTarget.style.color='#ff4444'"
+                            @mouseleave="$event.currentTarget.style.color='#2a2a2a'">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ajout rapide -->
+            <form @submit.prevent="addSupplement" style="display:flex;gap:8px;">
+                <input v-model="suppForm.name"
+                       type="text"
+                       placeholder="Ajouter un complément…"
+                       style="flex:1;background:#161616;border:1px solid #222;border-radius:12px;padding:12px 14px;color:#F0F0F0;font-size:0.9rem;outline:none;"
+                       @focus="$event.target.style.borderColor='#00C97A44'"
+                       @blur="$event.target.style.borderColor='#222'">
+                <button type="submit"
+                        :disabled="suppForm.processing || !suppForm.name.trim()"
+                        style="background:#00C97A;color:#000;border:none;border-radius:12px;padding:12px 16px;font-weight:700;font-size:0.9rem;cursor:pointer;white-space:nowrap;transition:opacity 0.15s;"
+                        :style="(!suppForm.name.trim() || suppForm.processing) ? 'opacity:0.35;cursor:not-allowed;' : ''">
+                    +
+                </button>
+            </form>
+
+            </div><!-- fin contenu pliable -->
+        </section>
 
         <!-- ═══════════════════════════════════════════════
              OVERLAY + BOTTOM SHEET HISTORIQUE

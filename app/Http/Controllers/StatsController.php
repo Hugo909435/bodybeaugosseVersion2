@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BodyWeight;
 use App\Models\WorkoutLog;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -22,9 +23,13 @@ class StatsController extends Controller
             ->get();
 
         if ($logs->isEmpty()) {
+            $bodyWeights = BodyWeight::where('user_id', $userId)->orderBy('recorded_on')
+                ->get()->map(fn($bw) => ['id' => $bw->id, 'weight' => $bw->weight, 'recorded_on' => $bw->recorded_on->format('Y-m-d')])->values();
             return Inertia::render('Stats', [
-                'user'  => Auth::user(),
-                'empty' => true,
+                'user'        => Auth::user(),
+                'empty'       => true,
+                'bodyWeights' => $bodyWeights,
+                'todayWeight' => BodyWeight::where('user_id', $userId)->where('recorded_on', now()->toDateString())->value('weight'),
             ]);
         }
 
@@ -89,34 +94,44 @@ class StatsController extends Controller
         $top5 = array_slice(array_values($exStats), 0, 5);
 
         // ── Durée + totaux ───────────────────────────────────────
-        // Utiliser les timestamps Unix (timezone-safe) pour éviter les décalages d'1h
-        $avgDuration = (int) round(
-            \DB::table('workout_logs')
-                ->where('user_id', $userId)
-                ->whereNotNull('finished_at')
-                ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, started_at, finished_at)) as avg_min')
-                ->value('avg_min') ?? 0
-        );
+        $durations = $logs
+            ->filter(fn($l) => $l->finished_at !== null)
+            ->map(fn($l) => $l->finished_at->diffInMinutes($l->started_at))
+            ->filter(fn($d) => $d > 0);
+
+        $avgDuration   = $durations->count() > 0 ? (int) round($durations->average()) : 0;
         $totalSessions = $logs->count();
 
-        // ── Distribution musculaire ──────────────────────────────
-        $muscleVolume = [];
+        // ── Historique des séances ────────────────────────────────
+        $sessionHistory = $logs->sortByDesc('started_at')->map(fn($log) => [
+            'id'         => $log->id,
+            'date'       => $log->started_at->format('Y-m-d'),
+            'started_at' => $log->started_at->format('H:i'),
+            'session'    => $log->session?->name ?? '—',
+            'color'      => $log->session?->color ?? '#888',
+            'duration'   => $log->finished_at ? $log->finished_at->diffInMinutes($log->started_at) : null,
+            'exercises'  => $log->exercises->count(),
+        ])->values();
+
+        // ── Distribution musculaire (par séries faites) ─────────
+        $muscleCount = [];
         foreach ($logs as $log) {
             foreach ($log->exercises as $ex) {
-                $muscles = $ex->exercise?->muscles ?? [];
-                $vol     = $this->calcVolume(collect([$ex]));
-                if ($vol <= 0) continue;
+                $muscles  = $ex->exercise?->muscles ?? [];
+                if (empty($muscles)) continue;
+                $doneSets = collect($ex->sets)->filter(fn($s) => $s['done'] ?? false)->count();
+                if ($doneSets === 0) continue;
                 foreach ($muscles as $muscle) {
-                    $muscleVolume[$muscle] = ($muscleVolume[$muscle] ?? 0) + $vol;
+                    $muscleCount[$muscle] = ($muscleCount[$muscle] ?? 0) + $doneSets;
                 }
             }
         }
-        arsort($muscleVolume);
-        $totalMuscleVol     = array_sum($muscleVolume);
-        $muscleDistribution = collect($muscleVolume)->map(fn($vol, $muscle) => [
+        arsort($muscleCount);
+        $totalSets          = array_sum($muscleCount);
+        $muscleDistribution = collect($muscleCount)->map(fn($count, $muscle) => [
             'muscle'     => $muscle,
-            'volume'     => (int) round($vol),
-            'percentage' => $totalMuscleVol > 0 ? round($vol / $totalMuscleVol * 100, 1) : 0,
+            'volume'     => $count,
+            'percentage' => $totalSets > 0 ? round($count / $totalSets * 100, 1) : 0,
         ])->values();
 
         // ── Comparaison ce mois vs mois dernier ──────────────────
@@ -140,6 +155,21 @@ class StatsController extends Controller
         }
         usort($compData, fn($a, $b) => ($b['current'] + $b['previous']) <=> ($a['current'] + $a['previous']));
 
+        // ── Suivi poids de corps ─────────────────────────────────
+        $bodyWeights = BodyWeight::where('user_id', $userId)
+            ->orderBy('recorded_on')
+            ->get()
+            ->map(fn($bw) => [
+                'id'          => $bw->id,
+                'weight'      => $bw->weight,
+                'recorded_on' => $bw->recorded_on->format('Y-m-d'),
+            ])
+            ->values();
+
+        $todayWeight = BodyWeight::where('user_id', $userId)
+            ->where('recorded_on', now()->toDateString())
+            ->value('weight');
+
         return Inertia::render('Stats', [
             'user'               => Auth::user(),
             'empty'              => false,
@@ -150,6 +180,9 @@ class StatsController extends Controller
             'totalSessions'      => $totalSessions,
             'muscleDistribution' => $muscleDistribution,
             'comparisonData'     => array_values($compData),
+            'sessionHistory'     => $sessionHistory,
+            'bodyWeights'        => $bodyWeights,
+            'todayWeight'        => $todayWeight,
         ]);
     }
 

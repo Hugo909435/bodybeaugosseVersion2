@@ -10,11 +10,27 @@ const props = defineProps({
 
 const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core', 'Cardio', 'Full Body', 'Autre'];
 
+const MUSCLES = [
+    'Pectoraux', 'Pectoraux hauts', 'Pectoraux bas',
+    'Dorsaux', 'Trapèzes',
+    'Épaules', 'Épaules médianes', 'Épaules postérieures',
+    'Biceps', 'Triceps', 'Avant-bras',
+    'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Adducteurs',
+    'Abdominaux', 'Obliques', 'Core',
+    'Cardio',
+];
+
 const newForm = useForm({
     name:     '',
-    muscles:  '',
+    muscles:  [],
     category: 'Push',
 });
+
+function toggleMuscle(muscle) {
+    const idx = newForm.muscles.indexOf(muscle);
+    if (idx === -1) newForm.muscles.push(muscle);
+    else newForm.muscles.splice(idx, 1);
+}
 
 const showForm = ref(false);
 const search   = ref('');
@@ -25,10 +41,7 @@ const filtered = (list) => {
 };
 
 function submit() {
-    newForm.transform(data => ({
-        ...data,
-        muscles: data.muscles.split(',').map(m => m.trim()).filter(Boolean),
-    })).post('/exercises', {
+    newForm.post('/exercises', {
         onSuccess: () => { newForm.reset(); showForm.value = false; },
     });
 }
@@ -69,9 +82,21 @@ const totalExercises = Object.values(props.exercisesByCategory).flat().length;
                                style="width:100%;background:#0D0D0D;border:1px solid #2a2a2a;color:#F0F0F0;border-radius:10px;padding:12px 14px;font-size:16px;outline:none;" />
                     </div>
                     <div>
-                        <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:6px;">Muscles (séparés par virgule) *</label>
-                        <input v-model="newForm.muscles" required placeholder="Ex: Biceps, Avant-bras"
-                               style="width:100%;background:#0D0D0D;border:1px solid #2a2a2a;color:#F0F0F0;border-radius:10px;padding:12px 14px;font-size:16px;outline:none;" />
+                        <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px;">
+                            Muscles *
+                            <span v-if="newForm.muscles.length" style="color:#E8372A;margin-left:6px;">{{ newForm.muscles.length }} sélectionné{{ newForm.muscles.length > 1 ? 's' : '' }}</span>
+                        </label>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            <button v-for="m in MUSCLES" :key="m" type="button"
+                                    @click="toggleMuscle(m)"
+                                    style="padding:6px 12px;border-radius:20px;font-size:0.75rem;cursor:pointer;transition:all 0.15s;border:1.5px solid;"
+                                    :style="newForm.muscles.includes(m)
+                                        ? 'background:#E8372A;color:#fff;border-color:#E8372A;font-weight:600;'
+                                        : 'background:transparent;color:#555;border-color:#2a2a2a;'">
+                                {{ m }}
+                            </button>
+                        </div>
+                        <p v-if="newForm.errors.muscles" style="color:#E8372A;font-size:0.78rem;margin-top:6px;">{{ newForm.errors.muscles }}</p>
                     </div>
                     <div>
                         <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:6px;">Catégorie</label>

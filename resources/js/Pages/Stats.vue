@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
+import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
@@ -12,10 +13,61 @@ const props = defineProps({
     totalSessions:      Number,
     muscleDistribution: Array,
     comparisonData:     Array,
+    sessionHistory:     Array,
+    bodyWeights:        Array,
+    todayWeight:        Number,
 });
 
 // ── Onglets internes ──────────────────────────────────────────
-const tab = ref('overview'); // overview | muscles | records | compare
+const tab = ref('overview'); // overview | muscles | records | compare | history | weight
+
+// ── Suivi poids ───────────────────────────────────────────────
+const weightForm = useForm({ weight: props.todayWeight ?? '' });
+
+function saveWeight() {
+    weightForm.post('/body-weights', { preserveScroll: true });
+}
+function deleteWeight(id) {
+    router.delete(`/body-weights/${id}`, { preserveScroll: true });
+}
+
+// SVG line chart (W×H viewport = 300×100)
+const CHART_W = 300;
+const CHART_H = 80;
+const chartPoints = computed(() => {
+    const data = props.bodyWeights ?? [];
+    if (data.length < 1) return { points: '', dots: [], minW: 0, maxW: 0, first: null, last: null };
+    const weights = data.map(d => d.weight);
+    const minW    = Math.min(...weights) - 1;
+    const maxW    = Math.max(...weights) + 1;
+    const n       = data.length;
+    const pts     = data.map((d, i) => {
+        const x = n === 1 ? CHART_W / 2 : Math.round((i / (n - 1)) * (CHART_W - 20) + 10);
+        const y = Math.round(CHART_H - ((d.weight - minW) / (maxW - minW)) * (CHART_H - 16) - 8);
+        return { x, y, ...d };
+    });
+    return {
+        points: pts.map(p => `${p.x},${p.y}`).join(' '),
+        dots:   pts,
+        minW:   Math.min(...weights),
+        maxW:   Math.max(...weights),
+        first:  data[0],
+        last:   data[data.length - 1],
+    };
+});
+
+// ── Groupement historique par mois ────────────────────────────
+const historyByMonth = computed(() => {
+    const groups = {};
+    for (const s of props.sessionHistory ?? []) {
+        const d     = new Date(s.date);
+        const key   = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+        if (!groups[key]) groups[key] = { label, sessions: [] };
+        groups[key].sessions.push(s);
+    }
+    return Object.values(groups);
+});
 
 // ── Helpers formatage ─────────────────────────────────────────
 function fmtVol(v) {
@@ -87,31 +139,21 @@ function pctDelta() {
 <template>
     <AppLayout :user="user">
 
-        <!-- ══════════ EMPTY STATE ══════════ -->
-        <div v-if="empty" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px;text-align:center;">
-            <div style="font-size:3rem;">📊</div>
-            <p style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:3px;">Pas encore de données</p>
-            <p style="color:#555;font-size:0.85rem;max-width:260px;line-height:1.6;">
-                Effectue et termine une première séance pour voir tes statistiques.
-            </p>
+        <!-- Titre page -->
+        <div style="margin-bottom:20px;">
+            <p style="font-size:0.62rem;text-transform:uppercase;letter-spacing:2px;color:#555;margin-bottom:4px;">Progression</p>
+            <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;line-height:1;">STATISTIQUES</h1>
         </div>
 
-        <!-- ══════════ CONTENT ══════════ -->
-        <template v-else>
-
-            <!-- Titre page -->
-            <div style="margin-bottom:20px;">
-                <p style="font-size:0.62rem;text-transform:uppercase;letter-spacing:2px;color:#555;margin-bottom:4px;">Progression</p>
-                <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;line-height:1;">STATISTIQUES</h1>
-            </div>
-
-            <!-- ── Onglets internes ────────────────────────────── -->
+        <!-- ── Onglets internes ────────────────────────────── -->
             <div style="display:flex;gap:6px;margin-bottom:20px;overflow-x:auto;-webkit-overflow-scrolling:touch;">
                 <button v-for="t in [
                     { key:'overview', label:'Vue d\'ensemble' },
                     { key:'muscles',  label:'Muscles' },
                     { key:'records',  label:'Records' },
                     { key:'compare',  label:'Comparer' },
+                    { key:'history',  label:'Historique' },
+                    { key:'weight',   label:'Poids' },
                 ]" :key="t.key"
                     @click="tab = t.key"
                     style="white-space:nowrap;padding:8px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
@@ -125,7 +167,15 @@ function pctDelta() {
             <!-- ════════════════════════════════════════════════
                  ONGLET : VUE D'ENSEMBLE
             ═════════════════════════════════════════════════ -->
-            <div v-if="tab === 'overview'">
+            <div v-if="tab === 'overview' && empty"
+                 style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:40vh;gap:16px;text-align:center;">
+                <div style="font-size:3rem;">📊</div>
+                <p style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:3px;">Pas encore de données</p>
+                <p style="color:#555;font-size:0.85rem;max-width:260px;line-height:1.6;">
+                    Effectue et termine une première séance pour voir tes statistiques.
+                </p>
+            </div>
+            <div v-else-if="tab === 'overview'">
 
                 <!-- Chips quick stats -->
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">
@@ -305,7 +355,196 @@ function pctDelta() {
                 </template>
             </div>
 
-        </template>
+            <!-- ════════════════════════════════════════════════
+                 ONGLET : HISTORIQUE
+            ═════════════════════════════════════════════════ -->
+            <div v-if="tab === 'history'">
+
+                <div v-if="!sessionHistory?.length" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:32px;text-align:center;">
+                    <div style="font-size:2rem;margin-bottom:10px;">📋</div>
+                    <p style="color:#444;font-size:0.82rem;">Aucune séance terminée pour l'instant.</p>
+                </div>
+
+                <div v-else style="display:flex;flex-direction:column;gap:20px;">
+                    <div v-for="group in historyByMonth" :key="group.label">
+
+                        <!-- En-tête mois -->
+                        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:2px;color:#F0F0F0;text-transform:capitalize;">
+                                {{ group.label }}
+                            </span>
+                            <span style="font-size:0.68rem;padding:2px 8px;border-radius:10px;background:#1e1e1e;color:#555;">
+                                {{ group.sessions.length }} séance{{ group.sessions.length > 1 ? 's' : '' }}
+                            </span>
+                        </div>
+
+                        <!-- Liste séances du mois -->
+                        <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;overflow:hidden;">
+                            <div v-for="(s, i) in group.sessions" :key="s.id"
+                                 style="display:flex;align-items:center;gap:12px;padding:14px 16px;transition:background 0.15s;"
+                                 :style="i > 0 ? 'border-top:1px solid #1a1a1a' : ''">
+
+                                <!-- Pastille couleur -->
+                                <div style="width:10px;height:10px;border-radius:50%;flex-shrink:0;"
+                                     :style="`background:${s.color}`"></div>
+
+                                <!-- Date + heure -->
+                                <div style="flex-shrink:0;min-width:64px;">
+                                    <div style="font-size:0.82rem;font-weight:600;color:#F0F0F0;">
+                                        {{ new Date(s.date).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit' }) }}
+                                    </div>
+                                    <div style="font-size:0.65rem;color:#444;">{{ s.started_at }}</div>
+                                </div>
+
+                                <!-- Nom séance -->
+                                <div style="flex:1;min-width:0;">
+                                    <div style="font-size:0.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                        {{ s.session }}
+                                    </div>
+                                    <div style="font-size:0.68rem;color:#555;margin-top:1px;">
+                                        {{ s.exercises }} exercice{{ s.exercises > 1 ? 's' : '' }}
+                                    </div>
+                                </div>
+
+                                <!-- Durée -->
+                                <div v-if="s.duration" style="flex-shrink:0;text-align:right;">
+                                    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:1px;color:#00C97A;line-height:1;">
+                                        {{ s.duration }}
+                                    </div>
+                                    <div style="font-size:0.6rem;color:#444;text-transform:uppercase;letter-spacing:1px;">min</div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ════════════════════════════════════════════════
+                 ONGLET : POIDS
+            ═════════════════════════════════════════════════ -->
+            <div v-if="tab === 'weight'">
+
+                <!-- Saisie du jour -->
+                <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
+                    <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">
+                        Poids aujourd'hui
+                    </div>
+                    <form @submit.prevent="saveWeight" style="display:flex;gap:10px;align-items:center;">
+                        <div style="position:relative;flex:1;">
+                            <input v-model="weightForm.weight"
+                                   type="number" step="0.1" min="20" max="300"
+                                   placeholder="Ex: 78.5"
+                                   style="width:100%;background:#111;border:1px solid #222;border-radius:10px;padding:12px 40px 12px 14px;color:#F0F0F0;font-size:1rem;outline:none;"
+                                   @focus="$event.target.style.borderColor='#00C97A44'"
+                                   @blur="$event.target.style.borderColor='#222'">
+                            <span style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:0.78rem;color:#555;">kg</span>
+                        </div>
+                        <button type="submit"
+                                :disabled="weightForm.processing || !weightForm.weight"
+                                style="background:#00C97A;color:#000;border:none;border-radius:10px;padding:12px 18px;font-weight:700;font-size:0.9rem;cursor:pointer;white-space:nowrap;transition:opacity 0.15s;"
+                                :style="(!weightForm.weight || weightForm.processing) ? 'opacity:0.35;cursor:not-allowed;' : ''">
+                            Enregistrer
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Stats rapides -->
+                <div v-if="(bodyWeights?.length ?? 0) >= 2"
+                     style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;">
+                    <div style="background:#161616;border:1px solid #1e1e1e;border-radius:14px;padding:14px;text-align:center;">
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;margin-bottom:4px;">Actuel</div>
+                        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:#F0F0F0;line-height:1;">{{ chartPoints.last?.weight }}<span style="font-size:0.7rem;color:#555;"> kg</span></div>
+                    </div>
+                    <div style="background:#161616;border:1px solid #1e1e1e;border-radius:14px;padding:14px;text-align:center;">
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;margin-bottom:4px;">Mini</div>
+                        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:#1A6EFF;line-height:1;">{{ chartPoints.minW }}<span style="font-size:0.7rem;color:#555;"> kg</span></div>
+                    </div>
+                    <div style="background:#161616;border:1px solid #1e1e1e;border-radius:14px;padding:14px;text-align:center;">
+                        <div style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;margin-bottom:4px;">Maxi</div>
+                        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;color:#E8372A;line-height:1;">{{ chartPoints.maxW }}<span style="font-size:0.7rem;color:#555;"> kg</span></div>
+                    </div>
+                </div>
+
+                <!-- Graphe -->
+                <div v-if="(bodyWeights?.length ?? 0) >= 2"
+                     style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
+                    <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Évolution du poids</div>
+                    <svg :viewBox="`0 0 ${CHART_W} ${CHART_H}`" style="width:100%;display:block;overflow:visible;">
+                        <!-- Grille -->
+                        <line x1="0" :y1="CHART_H" :x2="CHART_W" :y2="CHART_H" stroke="#1e1e1e" stroke-width="1"/>
+                        <!-- Aire sous la courbe -->
+                        <defs>
+                            <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#00C97A" stop-opacity="0.25"/>
+                                <stop offset="100%" stop-color="#00C97A" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon v-if="chartPoints.dots.length >= 2"
+                                 :points="`${chartPoints.dots[0].x},${CHART_H} ${chartPoints.points} ${chartPoints.dots[chartPoints.dots.length-1].x},${CHART_H}`"
+                                 fill="url(#wGrad)"/>
+                        <!-- Ligne -->
+                        <polyline :points="chartPoints.points"
+                                  fill="none" stroke="#00C97A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+                        <!-- Points -->
+                        <circle v-for="d in chartPoints.dots" :key="d.id"
+                                :cx="d.x" :cy="d.y" r="3.5"
+                                fill="#00C97A" stroke="#161616" stroke-width="2"/>
+                        <!-- Label premier + dernier -->
+                        <text v-if="chartPoints.dots.length"
+                              :x="chartPoints.dots[0].x" :y="chartPoints.dots[0].y - 8"
+                              fill="#555" font-size="9" text-anchor="middle">
+                            {{ chartPoints.first?.weight }} kg
+                        </text>
+                        <text v-if="chartPoints.dots.length >= 2"
+                              :x="chartPoints.dots[chartPoints.dots.length-1].x"
+                              :y="chartPoints.dots[chartPoints.dots.length-1].y - 8"
+                              fill="#00C97A" font-size="9" text-anchor="middle">
+                            {{ chartPoints.last?.weight }} kg
+                        </text>
+                    </svg>
+                    <!-- Evolution totale -->
+                    <div v-if="chartPoints.first && chartPoints.last" style="margin-top:10px;padding-top:10px;border-top:1px solid #1a1a1a;font-size:0.75rem;color:#555;text-align:center;">
+                        Depuis le {{ fmtDate(chartPoints.first.recorded_on) }} :
+                        <span :style="(chartPoints.last.weight - chartPoints.first.weight) <= 0 ? 'color:#00C97A' : 'color:#E8372A'">
+                            {{ chartPoints.last.weight - chartPoints.first.weight >= 0 ? '+' : '' }}{{ (chartPoints.last.weight - chartPoints.first.weight).toFixed(1) }} kg
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Historique liste -->
+                <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;overflow:hidden;">
+                    <div style="padding:14px 16px;border-bottom:1px solid #1a1a1a;">
+                        <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Historique</span>
+                    </div>
+                    <div v-if="!bodyWeights?.length" style="padding:24px;text-align:center;color:#444;font-size:0.82rem;">
+                        Aucune entrée — enregistre ton poids aujourd'hui.
+                    </div>
+                    <div v-else>
+                        <div v-for="(bw, i) in [...(bodyWeights ?? [])].reverse()" :key="bw.id"
+                             style="display:flex;align-items:center;gap:12px;padding:13px 16px;transition:background 0.15s;"
+                             :style="i > 0 ? 'border-top:1px solid #1a1a1a;' : ''">
+                            <div style="flex:1;">
+                                <div style="font-size:0.85rem;font-weight:600;">{{ fmtDate(bw.recorded_on) }}</div>
+                            </div>
+                            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#F0F0F0;">
+                                {{ bw.weight }} <span style="font-size:0.75rem;color:#555;">kg</span>
+                            </span>
+                            <button @click="deleteWeight(bw.id)"
+                                    style="background:none;border:none;color:#2a2a2a;cursor:pointer;padding:4px;display:flex;align-items:center;border-radius:6px;transition:color 0.15s;"
+                                    @mouseenter="$event.currentTarget.style.color='#ff4444'"
+                                    @mouseleave="$event.currentTarget.style.color='#2a2a2a'">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/>
+                                    <path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
 
     </AppLayout>
 </template>

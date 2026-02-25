@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 
 class AuthController extends Controller
@@ -28,6 +30,26 @@ class AuthController extends Controller
         return back()->withErrors([
             'email' => 'Les identifiants fournis ne correspondent à aucun compte.',
         ])->onlyInput('email');
+    }
+
+    public function register(Request $request)
+    {
+        $data = $request->validate([
+            'name'                  => ['required', 'string', 'max:100'],
+            'email'                 => ['required', 'email', 'unique:users,email'],
+            'password'              => ['required', 'min:8', 'confirmed'],
+        ]);
+
+        $user = User::create([
+            'name'     => $data['name'],
+            'email'    => $data['email'],
+            'password' => Hash::make($data['password']),
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect('/');
     }
 
     public function logout(Request $request)
