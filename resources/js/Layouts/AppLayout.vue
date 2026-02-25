@@ -69,10 +69,21 @@ onUnmounted(() => {
                 <img src="/assets/colored-logo.png" alt="BBG" style="height:30px;width:auto;"/>
                 <span style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:#F0F0F0;letter-spacing:3px;">Body Beau Gosse</span>
             </Link>
-            <Link href="/logout" method="post" as="button"
-                  style="background:transparent;border:1px solid #2a2a2a;color:#888;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;">
-                Quitter
-            </Link>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <Link href="/settings"
+                      style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2a2a2a;color:#888;text-decoration:none;transition:color 0.15s;"
+                      :style="$page.url.startsWith('/settings') ? 'color:#F0F0F0;border-color:#444;' : ''"
+                      title="Paramètres">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
+                </Link>
+                <Link href="/logout" method="post" as="button"
+                      style="background:transparent;border:1px solid #2a2a2a;color:#888;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;">
+                    Quitter
+                </Link>
+            </div>
         </header>
 
         <!-- ── Bannière séance en cours ────────────────────── -->

@@ -324,7 +324,7 @@ class ExerciseSeeder extends Seeder
         ];
 
         foreach ($exercises as $exercise) {
-            Exercise::firstOrCreate(
+            Exercise::updateOrCreate(
                 ['name' => $exercise['name'], 'is_global' => true],
                 array_merge($exercise, ['is_global' => true, 'user_id' => null])
             );

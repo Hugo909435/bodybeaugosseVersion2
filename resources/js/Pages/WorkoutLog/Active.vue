@@ -2,11 +2,13 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import ProgressChart from '@/Components/ProgressChart.vue';
 
 const props = defineProps({
-    log:  Object,
-    user: Object,
-    prs:  Object, // { exercise_id: max_weight }
+    log:         Object,
+    user:        Object,
+    prs:         Object, // { exercise_id: max_weight }
+    coachHints:  Object, // { exercise_id: { weight } }
 });
 
 const STORAGE_KEY = `bbg_workout_${props.log.id}`;
@@ -251,6 +253,12 @@ function formatDate(dateStr) {
                     </button>
                 </div>
 
+                <!-- Coach hint -->
+                <div v-if="coachHints?.[ex.exercise_id]"
+                     style="margin:0 14px 10px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.2);border-radius:8px;padding:8px 12px;font-size:0.75rem;color:#FFD700;line-height:1.4;">
+                    💡 Tu stagnes à {{ coachHints[ex.exercise_id].weight }}kg depuis 3 séances — essaie d'augmenter !
+                </div>
+
                 <!-- Alternatives navigation -->
                 <div v-if="ex._options.length > 1"
                      style="display:flex;align-items:center;gap:8px;padding:0 14px 10px;">
@@ -411,6 +419,11 @@ function formatDate(dateStr) {
                     </div>
 
                     <div v-else style="display:flex;flex-direction:column;gap:10px;">
+
+                        <!-- Graphe de progression -->
+                        <ProgressChart :data="historyPanel.data" />
+                        <div style="border-top:1px solid #1a1a1a;margin:2px 0 4px;"></div>
+
                         <div v-for="entry in historyPanel.data.filter(e => e.sets?.some(s => s.done))" :key="entry.id"
                              style="background:#161616;border-radius:12px;padding:14px;border:1px solid #1a1a1a;">
 

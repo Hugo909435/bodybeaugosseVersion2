@@ -4,11 +4,14 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BodyWeightController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
-
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SupplementController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\WeekPlanController;
 use App\Http\Controllers\WorkoutLogController;
+use App\Models\Supplement;
+use App\Models\SupplementLog;
 use App\Models\WeekPlan;
 use App\Models\WorkoutSession;
 use Illuminate\Support\Facades\Auth;
@@ -27,10 +30,30 @@ Route::get('/', function () {
         ->get()
         ->keyBy('day');
 
+    $user = Auth::user();
+
+    $supplements = [];
+    if ($user->supplements_enabled) {
+        $today = now()->toDateString();
+        $supplements = Supplement::where('user_id', $user->id)
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn($s) => [
+                'id'          => $s->id,
+                'name'        => $s->name,
+                'taken_today' => SupplementLog::where('supplement_id', $s->id)
+                    ->where('taken_on', $today)
+                    ->exists(),
+            ])
+            ->values()
+            ->all();
+    }
+
     return Inertia::render('Home', [
-        'sessions' => $sessions,
-        'weekPlan' => $weekPlan,
-        'user'     => Auth::user(),
+        'sessions'    => $sessions,
+        'weekPlan'    => $weekPlan,
+        'user'        => $user,
+        'supplements' => $supplements,
     ]);
 })->middleware('auth');
 
@@ -66,10 +89,18 @@ Route::middleware('auth')->group(function () {
     Route::post('/body-weights', [BodyWeightController::class, 'store']);
     Route::delete('/body-weights/{bodyWeight}', [BodyWeightController::class, 'destroy']);
 
+    Route::post('/supplements', [SupplementController::class, 'store']);
+    Route::delete('/supplements/{supplement}', [SupplementController::class, 'destroy']);
+    Route::post('/supplements/{supplement}/toggle', [SupplementController::class, 'toggle']);
+
     Route::post('/workout-logs', [WorkoutLogController::class, 'store']);
     Route::get('/workout-logs/{log}', [WorkoutLogController::class, 'show']);
     Route::patch('/workout-logs/{log}/finish', [WorkoutLogController::class, 'finish']);
+    Route::get('/workout-logs/{log}/summary', [WorkoutLogController::class, 'summary']);
     Route::get('/exercises/{exerciseId}/history', [WorkoutLogController::class, 'exerciseHistory']);
+
+    Route::get('/settings', [SettingsController::class, 'index']);
+    Route::post('/settings', [SettingsController::class, 'update']);
 });
 
 // ─── Auth ──────────────────────────────────────────────────

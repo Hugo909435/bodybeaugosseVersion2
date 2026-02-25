@@ -21,6 +21,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'coach_enabled',
+        'supplements_enabled',
     ];
 
     /**
@@ -40,6 +42,8 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'password' => 'hashed',
+        'password'          => 'hashed',
+        'coach_enabled'        => 'boolean',
+        'supplements_enabled'  => 'boolean',
     ];
 }

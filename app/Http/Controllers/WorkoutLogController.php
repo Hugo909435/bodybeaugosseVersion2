@@ -130,11 +130,47 @@ class WorkoutLogController extends Controller
                 )->max() ?? 0
             );
 
+        $user = Auth::user();
+
         return Inertia::render('WorkoutLog/Active', [
-            'log'  => $log,
-            'user' => Auth::user(),
-            'prs'  => $prs, // [exercise_id => max_weight]
+            'log'         => $log,
+            'user'        => $user,
+            'prs'         => $prs,
+            'coachHints'  => $user->coach_enabled ? $this->computeCoachHints($log) : [],
         ]);
+    }
+
+    private function computeCoachHints(WorkoutLog $log): array
+    {
+        $hints = [];
+
+        foreach ($log->exercises as $ex) {
+            $recent = WorkoutLogExercise::whereHas('log', fn ($q) =>
+                $q->where('user_id', $log->user_id)->whereNotNull('finished_at')
+            )
+            ->where('exercise_id', $ex->exercise_id)
+            ->orderByDesc(
+                WorkoutLog::select('started_at')
+                    ->whereColumn('workout_logs.id', 'workout_log_exercises.workout_log_id')
+                    ->limit(1)
+            )
+            ->limit(3)
+            ->get();
+
+            if ($recent->count() < 3) continue;
+
+            $maxWeights = $recent->map(fn ($e) =>
+                collect($e->sets)
+                    ->filter(fn ($s) => $s['done'] ?? false)
+                    ->max(fn ($s) => (float) ($s['weight'] ?? 0)) ?? 0
+            );
+
+            if ($maxWeights->min() > 0 && $maxWeights->max() == $maxWeights->min()) {
+                $hints[$ex->exercise_id] = ['weight' => $maxWeights->first()];
+            }
+        }
+
+        return $hints;
     }
 
     public function finish(Request $r, WorkoutLog $log)
@@ -153,7 +189,85 @@ class WorkoutLogController extends Controller
 
         $log->update(['finished_at' => now()]);
 
-        return redirect('/');
+        return redirect("/workout-logs/{$log->id}/summary");
+    }
+
+    public function summary(WorkoutLog $log)
+    {
+        if ($log->user_id !== Auth::id()) abort(403);
+        if (!$log->finished_at) return redirect("/workout-logs/{$log->id}");
+
+        $log->load(['exercises.exercise', 'session']);
+
+        // ── Durée ────────────────────────────────────────────
+        $diffSeconds       = $log->started_at->diffInSeconds($log->finished_at);
+        $durationMinutes   = (int) round($diffSeconds / 60);
+        $durationFormatted = $durationMinutes >= 60
+            ? sprintf('%dh%02d', intdiv($durationMinutes, 60), $durationMinutes % 60)
+            : "{$durationMinutes} min";
+
+        // ── Volume + séries ───────────────────────────────────
+        $totalVolume   = 0;
+        $completedSets = 0;
+        foreach ($log->exercises as $ex) {
+            foreach ($ex->sets ?? [] as $s) {
+                if (!($s['done'] ?? false)) continue;
+                $completedSets++;
+                $totalVolume += (float)($s['weight'] ?? 0) * (int)($s['reps'] ?? 0);
+            }
+        }
+
+        // ── Muscles ───────────────────────────────────────────
+        $muscles = collect($log->exercises)
+            ->flatMap(fn ($ex) => $ex->exercise?->muscles ?? [])
+            ->unique()->filter()->values()->all();
+
+        // ── PRs ───────────────────────────────────────────────
+        $exerciseIds  = $log->exercises->pluck('exercise_id')->unique()->filter()->values()->toArray();
+
+        $previousBests = WorkoutLogExercise::whereIn('exercise_id', $exerciseIds)
+            ->whereHas('log', fn ($q) =>
+                $q->where('user_id', Auth::id())
+                  ->whereNotNull('finished_at')
+                  ->where('id', '!=', $log->id)
+            )
+            ->get()
+            ->groupBy('exercise_id')
+            ->map(fn ($group) =>
+                $group->flatMap(fn ($ex) =>
+                    collect($ex->sets)
+                        ->filter(fn ($s) => ($s['done'] ?? false) && ($s['weight'] ?? '') !== '')
+                        ->map(fn ($s) => (float) $s['weight'])
+                )->max() ?? 0
+            );
+
+        $personalRecords = [];
+        foreach ($log->exercises as $ex) {
+            $newBest = collect($ex->sets)
+                ->filter(fn ($s) => ($s['done'] ?? false) && ($s['weight'] ?? '') !== '')
+                ->max(fn ($s) => (float) $s['weight']) ?? 0;
+
+            if ($newBest <= 0) continue;
+            $prevBest = $previousBests->get($ex->exercise_id) ?? 0;
+            if ($newBest > $prevBest) {
+                $personalRecords[] = [
+                    'exercise_name' => $ex->exercise_name,
+                    'new_weight'    => $newBest,
+                    'old_weight'    => $prevBest,
+                ];
+            }
+        }
+
+        return Inertia::render('WorkoutLog/Summary', [
+            'log'               => $log,
+            'user'              => Auth::user(),
+            'durationMinutes'   => $durationMinutes,
+            'durationFormatted' => $durationFormatted,
+            'totalVolume'       => round($totalVolume, 1),
+            'completedSets'     => $completedSets,
+            'muscles'           => $muscles,
+            'personalRecords'   => $personalRecords,
+        ]);
     }
 
     public function exerciseHistory(Request $r, int $exerciseId)
