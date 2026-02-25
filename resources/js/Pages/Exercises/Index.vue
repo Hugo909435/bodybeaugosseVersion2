@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -11,13 +11,18 @@ const props = defineProps({
 const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core', 'Cardio', 'Full Body', 'Autre'];
 
 const MUSCLES = [
-    'Pectoraux', 'Pectoraux hauts', 'Pectoraux bas',
-    'Dorsaux', 'Trapèzes',
-    'Épaules', 'Épaules médianes', 'Épaules postérieures',
-    'Biceps', 'Triceps', 'Avant-bras',
-    'Quadriceps', 'Ischios', 'Fessiers', 'Mollets', 'Adducteurs',
+    // Pectoraux
+    'Pectoraux', 'Pectoraux supérieurs', 'Pectoraux inférieurs',
+    // Épaules
+    'Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur',
+    // Bras
+    'Triceps', 'Biceps', 'Brachial', 'Avant-bras',
+    // Dos
+    'Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux',
+    // Jambes
+    'Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets', 'Soléaire',
+    // Core
     'Abdominaux', 'Obliques', 'Core',
-    'Cardio',
 ];
 
 const newForm = useForm({
@@ -35,10 +40,24 @@ function toggleMuscle(muscle) {
 const showForm = ref(false);
 const search   = ref('');
 
+const allExercises = Object.values(props.exercisesByCategory).flat();
+const myExercises  = allExercises.filter(e => !e.is_global);
+const totalExercises = allExercises.length;
+
 const filtered = (list) => {
     if (!search.value) return list;
     return list.filter(e => e.name.toLowerCase().includes(search.value.toLowerCase()));
 };
+
+const filteredGlobal = computed(() => {
+    const result = {};
+    for (const [cat, list] of Object.entries(props.exercisesByCategory)) {
+        const globalList = list.filter(e => e.is_global);
+        const f = filtered(globalList);
+        if (f.length > 0) result[cat] = f;
+    }
+    return result;
+});
 
 function submit() {
     newForm.post('/exercises', {
@@ -49,8 +68,6 @@ function submit() {
 function deleteExercise(id) {
     if (confirm('Supprimer cet exercice ?')) router.delete(`/exercises/${id}`);
 }
-
-const totalExercises = Object.values(props.exercisesByCategory).flat().length;
 </script>
 
 <template>
@@ -126,41 +143,55 @@ const totalExercises = Object.values(props.exercisesByCategory).flat().length;
                    style="width:100%;background:#161616;border:1px solid #2a2a2a;color:#F0F0F0;border-radius:12px;padding:13px 16px;font-size:16px;outline:none;" />
         </div>
 
-        <!-- ── Catégories ──────────────────────────────────── -->
-        <div>
-            <div v-for="(exList, cat) in exercisesByCategory" :key="cat" style="margin-bottom:24px;">
-                <div v-if="filtered(exList).length > 0">
-                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-                        <h2 style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:3px;color:#F0F0F0;">{{ cat }}</h2>
-                        <span style="font-size:0.7rem;padding:2px 10px;border-radius:20px;background:#1e1e1e;color:#666;letter-spacing:1px;">
-                            {{ filtered(exList).length }}
-                        </span>
+        <!-- ── Mes exercices (custom) ──────────────────────── -->
+        <div v-if="filtered(myExercises).length > 0" style="margin-bottom:28px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                <h2 style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:3px;color:#E8372A;">Mes exercices</h2>
+                <span style="font-size:0.7rem;padding:2px 10px;border-radius:20px;background:rgba(232,55,42,0.1);color:#E8372A;letter-spacing:1px;border:1px solid rgba(232,55,42,0.2);">
+                    {{ filtered(myExercises).length }}
+                </span>
+            </div>
+            <div style="background:#161616;border-radius:14px;overflow:hidden;border-left:3px solid #E8372A;">
+                <div v-for="(ex, i) in filtered(myExercises)" :key="ex.id"
+                     style="display:flex;align-items:center;justify-content:space-between;padding:14px;gap:10px;"
+                     :style="i > 0 ? 'border-top:1px solid #1a1a1a' : ''">
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:600;font-size:0.92rem;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ ex.name }}</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                            <span v-for="m in ex.muscles" :key="m"
+                                  style="font-size:0.62rem;padding:2px 6px;border-radius:5px;background:#222;color:#666;text-transform:uppercase;letter-spacing:1px;">
+                                {{ m }}
+                            </span>
+                        </div>
                     </div>
+                    <button @click="deleteExercise(ex.id)"
+                            style="background:rgba(232,55,42,0.08);border:1px solid rgba(232,55,42,0.15);color:#E8372A;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                        ✕
+                    </button>
+                </div>
+            </div>
+        </div>
 
-                    <div style="background:#161616;border-radius:14px;overflow:hidden;">
-                        <div v-for="(ex, i) in filtered(exList)" :key="ex.id"
-                             style="display:flex;align-items:center;justify-content:space-between;padding:14px 14px;gap:10px;"
-                             :style="i > 0 ? 'border-top:1px solid #1a1a1a' : ''">
-                            <div style="flex:1;min-width:0;">
-                                <div style="font-weight:500;font-size:0.92rem;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ ex.name }}</div>
-                                <div style="display:flex;flex-wrap:wrap;gap:4px;">
-                                    <span v-for="m in ex.muscles" :key="m"
-                                          style="font-size:0.62rem;padding:2px 6px;border-radius:5px;background:#222;color:#666;text-transform:uppercase;letter-spacing:1px;">
-                                        {{ m }}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                                <span v-if="ex.is_global"
-                                      style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:rgba(0,201,122,0.08);color:#00C97A;border:1px solid rgba(0,201,122,0.15);letter-spacing:1px;text-transform:uppercase;">
-                                    Global
+        <!-- ── Bibliothèque globale ────────────────────────── -->
+        <div>
+            <div v-for="(exList, cat) in filteredGlobal" :key="cat" style="margin-bottom:24px;">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+                    <h2 style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:3px;color:#F0F0F0;">{{ cat }}</h2>
+                    <span style="font-size:0.7rem;padding:2px 10px;border-radius:20px;background:#1e1e1e;color:#666;letter-spacing:1px;">
+                        {{ exList.length }}
+                    </span>
+                </div>
+                <div style="background:#161616;border-radius:14px;overflow:hidden;">
+                    <div v-for="(ex, i) in exList" :key="ex.id"
+                         style="display:flex;align-items:center;justify-content:space-between;padding:14px;gap:10px;"
+                         :style="i > 0 ? 'border-top:1px solid #1a1a1a' : ''">
+                        <div style="flex:1;min-width:0;">
+                            <div style="font-weight:500;font-size:0.92rem;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ ex.name }}</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:4px;">
+                                <span v-for="m in ex.muscles" :key="m"
+                                      style="font-size:0.62rem;padding:2px 6px;border-radius:5px;background:#222;color:#666;text-transform:uppercase;letter-spacing:1px;">
+                                    {{ m }}
                                 </span>
-                                <button v-if="!ex.is_global"
-                                        @click="deleteExercise(ex.id)"
-                                        style="background:rgba(232,55,42,0.08);border:1px solid rgba(232,55,42,0.15);color:#E8372A;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;">
-                                    ✕
-                                </button>
                             </div>
                         </div>
                     </div>
