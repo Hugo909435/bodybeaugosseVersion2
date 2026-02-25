@@ -1,0 +1,28 @@
+{
+    "name": "Body Beau Gosse",
+    "short_name": "BBG",
+    "description": "Suivi de séances de musculation",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#0D0D0D",
+    "theme_color": "#0D0D0D",
+    "orientation": "portrait",
+    "icons": [
+        {
+            "src": "/assets/colored-logo.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/assets/colored-logo.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "/assets/colored-logo.png",
+            "sizes": "any",
+            "type": "image/png",
+            "purpose": "maskable any"
+        }
+    ]
+}

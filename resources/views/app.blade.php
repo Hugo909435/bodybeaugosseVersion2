@@ -5,7 +5,12 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="BBG">
         <meta name="theme-color" content="#0D0D0D">
+
+        <link rel="manifest" href="/manifest.json">
+        <link rel="apple-touch-icon" href="/assets/colored-logo.png">
+        <link rel="icon" type="image/png" href="/assets/colored-logo.png">
 
         <title inertia>{{ config('app.name') }}</title>
 
