@@ -96,12 +96,14 @@ onMounted(() => {
     } catch (e) { /* ignore */ }
     updateTimer();
     timerInterval = setInterval(updateTimer, 1000);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 });
 onUnmounted(() => {
     // Sauvegarder la progression en quittant la page
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises.value)); } catch (e) { /* ignore */ }
     clearInterval(timerInterval);
     clearInterval(restInterval);
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
 });
 
 // ── Timer de repos ─────────────────────────────────────────────
@@ -110,27 +112,44 @@ const restDuration = ref(90); // secondes par défaut
 const restRemaining = ref(0);
 const restActive = ref(false);
 let restInterval = null;
+let restEndTime = null; // timestamp absolu de fin
+
+function updateRestTimer() {
+    if (!restActive.value || !restEndTime) return;
+    const remaining = Math.ceil((restEndTime - Date.now()) / 1000);
+    if (remaining <= 0) {
+        restRemaining.value = 0;
+        restActive.value = false;
+        restEndTime = null;
+        clearInterval(restInterval);
+    } else {
+        restRemaining.value = remaining;
+    }
+}
 
 function startRest() {
     clearInterval(restInterval);
+    restEndTime = Date.now() + restDuration.value * 1000;
     restRemaining.value = restDuration.value;
     restActive.value = true;
-    restInterval = setInterval(() => {
-        restRemaining.value--;
-        if (restRemaining.value <= 0) {
-            restRemaining.value = 0;
-            restActive.value = false;
-            clearInterval(restInterval);
-        }
-    }, 1000);
+    restInterval = setInterval(updateRestTimer, 500);
 }
 function dismissRest() {
     clearInterval(restInterval);
     restActive.value = false;
     restRemaining.value = 0;
+    restEndTime = null;
 }
 function restDisplay(s) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// ── Recalcul au retour de veille ───────────────────────────────
+function handleVisibilityChange() {
+    if (document.visibilityState === 'visible') {
+        updateTimer();
+        updateRestTimer();
+    }
 }
 
 // ── Finish ────────────────────────────────────────────────────
