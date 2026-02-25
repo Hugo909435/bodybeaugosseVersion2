@@ -4,9 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BodyWeightController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
-use App\Http\Controllers\SupplementController;
-use App\Models\Supplement;
-use App\Models\SupplementLog;
+
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\WeekPlanController;
@@ -29,23 +27,10 @@ Route::get('/', function () {
         ->get()
         ->keyBy('day');
 
-    $today = now()->toDateString();
-    $supplements = Supplement::where('user_id', Auth::id())
-        ->orderBy('created_at')
-        ->get()
-        ->map(fn($s) => [
-            'id'          => $s->id,
-            'name'        => $s->name,
-            'taken_today' => SupplementLog::where('supplement_id', $s->id)
-                ->where('taken_on', $today)
-                ->exists(),
-        ]);
-
     return Inertia::render('Home', [
-        'sessions'    => $sessions,
-        'weekPlan'    => $weekPlan,
-        'user'        => Auth::user(),
-        'supplements' => $supplements,
+        'sessions' => $sessions,
+        'weekPlan' => $weekPlan,
+        'user'     => Auth::user(),
     ]);
 })->middleware('auth');
 
@@ -80,10 +65,6 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/body-weights', [BodyWeightController::class, 'store']);
     Route::delete('/body-weights/{bodyWeight}', [BodyWeightController::class, 'destroy']);
-
-    Route::post('/supplements', [SupplementController::class, 'store']);
-    Route::delete('/supplements/{supplement}', [SupplementController::class, 'destroy']);
-    Route::post('/supplements/{supplement}/toggle', [SupplementController::class, 'toggle']);
 
     Route::post('/workout-logs', [WorkoutLogController::class, 'store']);
     Route::get('/workout-logs/{log}', [WorkoutLogController::class, 'show']);

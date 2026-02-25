@@ -39,8 +39,10 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            'activeWorkoutId' => fn () => Auth::check()
-                ? WorkoutLog::where('user_id', Auth::id())->whereNull('finished_at')->value('id')
+            'activeWorkout' => fn () => Auth::check()
+                ? WorkoutLog::where('user_id', Auth::id())
+                    ->whereNull('finished_at')
+                    ->first(['id', 'started_at'])
                 : null,
         ];
     }

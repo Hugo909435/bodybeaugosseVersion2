@@ -1,16 +1,53 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, onMounted, onUnmounted } from 'vue';
 
 defineProps({
     user: Object,
 });
 
 const page = usePage();
-const activeWorkoutId = computed(() => page.props.activeWorkoutId);
+const activeWorkout = computed(() => page.props.activeWorkout);
 const showWorkoutBanner = computed(() =>
-    activeWorkoutId.value && !page.url.startsWith('/workout-logs/')
+    activeWorkout.value && !page.url.startsWith('/workout-logs/')
 );
+
+const bannerElapsed      = ref('00:00');
+const bannerRestRemaining = ref(0);
+let bannerTimer = null;
+
+function updateBannerTimer() {
+    if (!activeWorkout.value?.started_at) return;
+    const diff = Math.floor((Date.now() - new Date(activeWorkout.value.started_at).getTime()) / 1000);
+    const m = String(Math.floor(diff / 60)).padStart(2, '0');
+    const s = String(diff % 60).padStart(2, '0');
+    bannerElapsed.value = `${m}:${s}`;
+    // Timer de repos
+    try {
+        const saved = localStorage.getItem(`bbg_rest_${activeWorkout.value.id}`);
+        if (saved) {
+            const remaining = Math.ceil((parseInt(saved) - Date.now()) / 1000);
+            bannerRestRemaining.value = remaining > 0 ? remaining : 0;
+            if (remaining <= 0) localStorage.removeItem(`bbg_rest_${activeWorkout.value.id}`);
+        } else {
+            bannerRestRemaining.value = 0;
+        }
+    } catch (e) { bannerRestRemaining.value = 0; }
+}
+
+function bannerRestDisplay(s) {
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+onMounted(() => {
+    updateBannerTimer();
+    bannerTimer = setInterval(updateBannerTimer, 1000);
+    document.addEventListener('visibilitychange', updateBannerTimer);
+});
+onUnmounted(() => {
+    clearInterval(bannerTimer);
+    document.removeEventListener('visibilitychange', updateBannerTimer);
+});
 </script>
 
 <template>
@@ -40,10 +77,14 @@ const showWorkoutBanner = computed(() =>
 
         <!-- ── Bannière séance en cours ────────────────────── -->
         <Link v-if="showWorkoutBanner"
-              :href="`/workout-logs/${activeWorkoutId}`"
+              :href="`/workout-logs/${activeWorkout.id}`"
               style="display:flex;align-items:center;gap:10px;padding:9px 16px;background:#0A1A0E;border-bottom:1px solid #00C97A33;text-decoration:none;">
             <span class="bbg-pulse-dot"></span>
             <span style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1.5px;color:#00C97A;flex:1;">Séance en cours</span>
+            <span v-if="bannerRestRemaining > 0"
+                  style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:2px;color:#FFD700;">
+                ⏱ {{ bannerRestDisplay(bannerRestRemaining) }}
+            </span>
             <span style="font-size:0.68rem;color:#00C97A66;">Reprendre →</span>
         </Link>
 

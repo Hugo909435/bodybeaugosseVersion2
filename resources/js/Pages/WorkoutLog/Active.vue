@@ -10,6 +10,7 @@ const props = defineProps({
 });
 
 const STORAGE_KEY = `bbg_workout_${props.log.id}`;
+const REST_KEY    = `bbg_rest_${props.log.id}`;
 
 // Deep-clone exercises — chaque alternative a ses propres séries indépendantes
 const exercises = ref(
@@ -94,6 +95,21 @@ onMounted(() => {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) exercises.value = JSON.parse(saved);
     } catch (e) { /* ignore */ }
+    // Restaurer le timer de repos si encore actif
+    try {
+        const savedRest = localStorage.getItem(REST_KEY);
+        if (savedRest) {
+            const endTime = parseInt(savedRest);
+            if (endTime > Date.now()) {
+                restEndTime = endTime;
+                restActive.value = true;
+                restRemaining.value = Math.ceil((endTime - Date.now()) / 1000);
+                restInterval = setInterval(updateRestTimer, 500);
+            } else {
+                localStorage.removeItem(REST_KEY);
+            }
+        }
+    } catch (e) { /* ignore */ }
     updateTimer();
     timerInterval = setInterval(updateTimer, 1000);
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -101,6 +117,10 @@ onMounted(() => {
 onUnmounted(() => {
     // Sauvegarder la progression en quittant la page
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises.value)); } catch (e) { /* ignore */ }
+    // Sauvegarder le timer de repos si encore actif
+    if (restActive.value && restEndTime) {
+        try { localStorage.setItem(REST_KEY, String(restEndTime)); } catch (e) { /* ignore */ }
+    }
     clearInterval(timerInterval);
     clearInterval(restInterval);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -122,6 +142,7 @@ function updateRestTimer() {
         restActive.value = false;
         restEndTime = null;
         clearInterval(restInterval);
+        try { localStorage.removeItem(REST_KEY); } catch (e) {}
     } else {
         restRemaining.value = remaining;
     }
@@ -133,12 +154,14 @@ function startRest() {
     restRemaining.value = restDuration.value;
     restActive.value = true;
     restInterval = setInterval(updateRestTimer, 500);
+    try { localStorage.setItem(REST_KEY, String(restEndTime)); } catch (e) {}
 }
 function dismissRest() {
     clearInterval(restInterval);
     restActive.value = false;
     restRemaining.value = 0;
     restEndTime = null;
+    try { localStorage.removeItem(REST_KEY); } catch (e) {}
 }
 function restDisplay(s) {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -156,6 +179,7 @@ function handleVisibilityChange() {
 const form = useForm({});
 function finish() {
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ }
     form.transform(() => ({
         exercises: exercises.value.map(e => ({
             id:            e.id,

@@ -1,16 +1,16 @@
 {
   "_AppLayout-!~{00c}~.js": {
-    "file": "assets/AppLayout-alaPdfRS.css",
+    "file": "assets/AppLayout-CErguOUv.css",
     "src": "_AppLayout-!~{00c}~.js"
   },
-  "_AppLayout-D2Yopb3c.js": {
-    "file": "assets/AppLayout-D2Yopb3c.js",
+  "_AppLayout-CYdKhjAd.js": {
+    "file": "assets/AppLayout-CYdKhjAd.js",
     "name": "AppLayout",
     "imports": [
       "resources/js/app.js"
     ],
     "css": [
-      "assets/AppLayout-alaPdfRS.css"
+      "assets/AppLayout-CErguOUv.css"
     ]
   },
   "resources/css/app.css": {
@@ -19,43 +19,43 @@
     "isEntry": true
   },
   "resources/js/Pages/Exercises/Index.vue": {
-    "file": "assets/Index-DJL_loW-.js",
+    "file": "assets/Index-DCRhFv5o.js",
     "name": "Index",
     "src": "resources/js/Pages/Exercises/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
       "assets/Index-C22ZphV4.css"
     ]
   },
   "resources/js/Pages/Friends.vue": {
-    "file": "assets/Friends-uTud38j_.js",
+    "file": "assets/Friends-DfFzfDEq.js",
     "name": "Friends",
     "src": "resources/js/Pages/Friends.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ]
   },
   "resources/js/Pages/Home.vue": {
-    "file": "assets/Home-q5yk4jDx.js",
+    "file": "assets/Home-DA1JF5nC.js",
     "name": "Home",
     "src": "resources/js/Pages/Home.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
       "assets/Home-eXz5ncWq.css"
     ]
   },
   "resources/js/Pages/Login.vue": {
-    "file": "assets/Login-sEn0cPZ2.js",
+    "file": "assets/Login-o_WKd7Gm.js",
     "name": "Login",
     "src": "resources/js/Pages/Login.vue",
     "isDynamicEntry": true,
@@ -64,69 +64,69 @@
     ]
   },
   "resources/js/Pages/Planning.vue": {
-    "file": "assets/Planning-B2rA9VIg.js",
+    "file": "assets/Planning-C6TB3KA0.js",
     "name": "Planning",
     "src": "resources/js/Pages/Planning.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
       "assets/Planning-BEWr43Bo.css"
     ]
   },
   "resources/js/Pages/Sessions/Form.vue": {
-    "file": "assets/Form-HQyBWCXx.js",
+    "file": "assets/Form-CIsom9O0.js",
     "name": "Form",
     "src": "resources/js/Pages/Sessions/Form.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
       "assets/Form-C3Z3DSp1.css"
     ]
   },
   "resources/js/Pages/Stats.vue": {
-    "file": "assets/Stats-BhNR1Yw-.js",
+    "file": "assets/Stats-C3Pzknag.js",
     "name": "Stats",
     "src": "resources/js/Pages/Stats.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
       "assets/Stats-ClQMFjM3.css"
     ]
   },
   "resources/js/Pages/Supplements.vue": {
-    "file": "assets/Supplements-CAM6jRbH.js",
+    "file": "assets/Supplements-WOEfc3Sk.js",
     "name": "Supplements",
     "src": "resources/js/Pages/Supplements.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ]
   },
   "resources/js/Pages/WorkoutLog/Active.vue": {
-    "file": "assets/Active-wT-2ASmK.js",
+    "file": "assets/Active-B-hSHEUw.js",
     "name": "Active",
     "src": "resources/js/Pages/WorkoutLog/Active.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-D2Yopb3c.js"
+      "_AppLayout-CYdKhjAd.js"
     ],
     "css": [
-      "assets/Active-DUgSw8LB.css"
+      "assets/Active-D-B4hdw_.css"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-81KgWcMR.js",
+    "file": "assets/app-D05ICnRo.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
