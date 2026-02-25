@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -8,6 +8,8 @@ const props = defineProps({
     user: Object,
     prs:  Object, // { exercise_id: max_weight }
 });
+
+const STORAGE_KEY = `bbg_workout_${props.log.id}`;
 
 // Deep-clone exercises — chaque alternative a ses propres séries indépendantes
 const exercises = ref(
@@ -86,8 +88,21 @@ function updateTimer() {
     const s = String(diff % 60).padStart(2, '0');
     elapsed.value = `${m}:${s}`;
 }
-onMounted(() => { updateTimer(); timerInterval = setInterval(updateTimer, 1000); });
-onUnmounted(() => { clearInterval(timerInterval); clearInterval(restInterval); });
+onMounted(() => {
+    // Restaurer la progression depuis localStorage si disponible
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) exercises.value = JSON.parse(saved);
+    } catch (e) { /* ignore */ }
+    updateTimer();
+    timerInterval = setInterval(updateTimer, 1000);
+});
+onUnmounted(() => {
+    // Sauvegarder la progression en quittant la page
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises.value)); } catch (e) { /* ignore */ }
+    clearInterval(timerInterval);
+    clearInterval(restInterval);
+});
 
 // ── Timer de repos ─────────────────────────────────────────────
 const REST_OPTIONS = [45, 60, 90, 120, 180];
@@ -121,6 +136,7 @@ function restDisplay(s) {
 // ── Finish ────────────────────────────────────────────────────
 const form = useForm({});
 function finish() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
     form.transform(() => ({
         exercises: exercises.value.map(e => ({
             id:            e.id,
@@ -154,7 +170,7 @@ function formatDate(dateStr) {
 </script>
 
 <template>
-    <AppLayout :user="user" :hideTabs="true">
+    <AppLayout :user="user">
 
         <!-- ── Header compact ─────────────────────────────── -->
         <div style="margin-bottom:20px;">
@@ -169,7 +185,7 @@ function formatDate(dateStr) {
         </div>
 
         <!-- ── Exercices ───────────────────────────────────── -->
-        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:100px;">
+        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:160px;">
             <div v-for="ex in exercises" :key="ex.id"
                  style="background:#161616;border-radius:16px;overflow:hidden;"
                  :style="`border-left:4px solid ${sessionColor}`">
@@ -253,7 +269,7 @@ function formatDate(dateStr) {
         <!-- ── Timer de repos ──────────────────────────────── -->
         <transition name="rest-slide">
             <div v-if="restActive"
-                 style="position:fixed;bottom:0;left:0;right:0;z-index:21;padding-bottom:calc(82px + env(safe-area-inset-bottom,0px));">
+                 style="position:fixed;bottom:0;left:0;right:0;z-index:21;padding-bottom:calc(140px + env(safe-area-inset-bottom,0px));">
                 <div style="margin:0 14px;background:#0D1A12;border:1.5px solid #00C97A44;border-radius:16px;padding:14px 18px;display:flex;align-items:center;gap:14px;backdrop-filter:blur(12px);">
 
                     <!-- Countdown -->
@@ -292,7 +308,7 @@ function formatDate(dateStr) {
         </transition>
 
         <!-- ── Barre sticky bas ────────────────────────────── -->
-        <div style="position:fixed;bottom:0;left:0;right:0;padding:10px 14px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;z-index:20;">
+        <div style="position:fixed;bottom:calc(56px + env(safe-area-inset-bottom,0px));left:0;right:0;padding:10px 14px;background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;z-index:40;">
             <div style="background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
                 <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;">Durée</span>
                 <span style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:#F0F0F0;line-height:1;">{{ elapsed }}</span>

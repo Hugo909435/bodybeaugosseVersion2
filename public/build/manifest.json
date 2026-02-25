@@ -1,14 +1,17 @@
 {
-  "_AppLayout-UMlpXGf7.js": {
-    "file": "assets/AppLayout-UMlpXGf7.js",
+  "_AppLayout-!~{00c}~.js": {
+    "file": "assets/AppLayout-alaPdfRS.css",
+    "src": "_AppLayout-!~{00c}~.js"
+  },
+  "_AppLayout-WjFebEGi.js": {
+    "file": "assets/AppLayout-WjFebEGi.js",
     "name": "AppLayout",
     "imports": [
       "resources/js/app.js"
+    ],
+    "css": [
+      "assets/AppLayout-alaPdfRS.css"
     ]
-  },
-  "__plugin-vue_export-helper-DlAUqK2U.js": {
-    "file": "assets/_plugin-vue_export-helper-DlAUqK2U.js",
-    "name": "_plugin-vue_export-helper"
   },
   "resources/css/app.css": {
     "file": "assets/app-C4IwxCLQ.css",
@@ -16,43 +19,43 @@
     "isEntry": true
   },
   "resources/js/Pages/Exercises/Index.vue": {
-    "file": "assets/Index-CzZ-BmXi.js",
+    "file": "assets/Index-Cy0g_Eyn.js",
     "name": "Index",
     "src": "resources/js/Pages/Exercises/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
       "assets/Index-C22ZphV4.css"
     ]
   },
   "resources/js/Pages/Friends.vue": {
-    "file": "assets/Friends-C_PRr35y.js",
+    "file": "assets/Friends-4bVq8Tl0.js",
     "name": "Friends",
     "src": "resources/js/Pages/Friends.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ]
   },
   "resources/js/Pages/Home.vue": {
-    "file": "assets/Home-Cr9DXfDY.js",
+    "file": "assets/Home-eDvmdbNn.js",
     "name": "Home",
     "src": "resources/js/Pages/Home.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
       "assets/Home-eXz5ncWq.css"
     ]
   },
   "resources/js/Pages/Login.vue": {
-    "file": "assets/Login-B3dibSJk.js",
+    "file": "assets/Login-CWD1p3fo.js",
     "name": "Login",
     "src": "resources/js/Pages/Login.vue",
     "isDynamicEntry": true,
@@ -61,71 +64,69 @@
     ]
   },
   "resources/js/Pages/Planning.vue": {
-    "file": "assets/Planning-D9_9GeZq.js",
+    "file": "assets/Planning-CJuLuPDk.js",
     "name": "Planning",
     "src": "resources/js/Pages/Planning.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
       "assets/Planning-BEWr43Bo.css"
     ]
   },
   "resources/js/Pages/Sessions/Form.vue": {
-    "file": "assets/Form-C4Na2_YO.js",
+    "file": "assets/Form-DPkH55ym.js",
     "name": "Form",
     "src": "resources/js/Pages/Sessions/Form.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
       "assets/Form-C3Z3DSp1.css"
     ]
   },
   "resources/js/Pages/Stats.vue": {
-    "file": "assets/Stats-Bt52lDwe.js",
+    "file": "assets/Stats-CeSqW0sQ.js",
     "name": "Stats",
     "src": "resources/js/Pages/Stats.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js",
-      "__plugin-vue_export-helper-DlAUqK2U.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
       "assets/Stats-ClQMFjM3.css"
     ]
   },
   "resources/js/Pages/Supplements.vue": {
-    "file": "assets/Supplements-Bn9QrlFc.js",
+    "file": "assets/Supplements-CUUrAqkS.js",
     "name": "Supplements",
     "src": "resources/js/Pages/Supplements.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js"
+      "_AppLayout-WjFebEGi.js"
     ]
   },
   "resources/js/Pages/WorkoutLog/Active.vue": {
-    "file": "assets/Active-DCUOtb8S.js",
+    "file": "assets/Active-Cu-2RmHA.js",
     "name": "Active",
     "src": "resources/js/Pages/WorkoutLog/Active.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-UMlpXGf7.js",
-      "__plugin-vue_export-helper-DlAUqK2U.js"
+      "_AppLayout-WjFebEGi.js"
     ],
     "css": [
-      "assets/Active-By2TtQxi.css"
+      "assets/Active-CKapicL4.css"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-HSh6_CaJ.js",
+    "file": "assets/app-BTN5cewu.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

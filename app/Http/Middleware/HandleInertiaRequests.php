@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\WorkoutLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,7 +39,9 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            //
+            'activeWorkoutId' => fn () => Auth::check()
+                ? WorkoutLog::where('user_id', Auth::id())->whereNull('finished_at')->value('id')
+                : null,
         ];
     }
 }

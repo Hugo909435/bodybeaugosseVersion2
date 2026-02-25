@@ -1,10 +1,16 @@
 <script setup>
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 defineProps({
-    user:     Object,
-    hideTabs: Boolean,
+    user: Object,
 });
+
+const page = usePage();
+const activeWorkoutId = computed(() => page.props.activeWorkoutId);
+const showWorkoutBanner = computed(() =>
+    activeWorkoutId.value && !page.url.startsWith('/workout-logs/')
+);
 </script>
 
 <template>
@@ -32,14 +38,22 @@ defineProps({
             </Link>
         </header>
 
+        <!-- ── Bannière séance en cours ────────────────────── -->
+        <Link v-if="showWorkoutBanner"
+              :href="`/workout-logs/${activeWorkoutId}`"
+              style="display:flex;align-items:center;gap:10px;padding:9px 16px;background:#0A1A0E;border-bottom:1px solid #00C97A33;text-decoration:none;">
+            <span class="bbg-pulse-dot"></span>
+            <span style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1.5px;color:#00C97A;flex:1;">Séance en cours</span>
+            <span style="font-size:0.68rem;color:#00C97A66;">Reprendre →</span>
+        </Link>
+
         <!-- ── Content ─────────────────────────────────────── -->
-        <div :style="`padding:16px 14px ${hideTabs ? '24px' : '82px'} 14px;`">
+        <div style="padding:16px 14px 82px 14px;">
             <slot />
         </div>
 
         <!-- ── Bottom tab bar ──────────────────────────────── -->
-        <nav v-if="!hideTabs"
-             style="position:fixed;bottom:0;left:0;right:0;z-index:30;background:#161616;border-top:1px solid #2a2a2a;display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px);">
+        <nav style="position:fixed;bottom:0;left:0;right:0;z-index:30;background:#161616;border-top:1px solid #2a2a2a;display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px);">
 
             <Link href="/"
                   style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
@@ -90,3 +104,18 @@ defineProps({
 
     </div>
 </template>
+
+<style scoped>
+.bbg-pulse-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00C97A;
+    flex-shrink: 0;
+    animation: bbg-pulse 2s infinite;
+}
+@keyframes bbg-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%       { opacity: 0.5; transform: scale(0.8); }
+}
+</style>

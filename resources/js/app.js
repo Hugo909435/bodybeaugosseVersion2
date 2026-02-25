@@ -1,7 +1,12 @@
 import './bootstrap';
 import { createApp, h } from 'vue';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
+
+router.on('invalid', (event) => {
+    event.preventDefault();
+    window.location.reload();
+});
 
 createInertiaApp({
     title: (title) => `${title} - ${import.meta.env.VITE_APP_NAME ?? 'App'}`,
