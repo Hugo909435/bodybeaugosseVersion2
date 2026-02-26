@@ -3,6 +3,11 @@ import { ref, computed } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import ProgressChart from '@/Components/ProgressChart.vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
+
+const { openConfirm } = useConfirm();
+const { toast } = useToast();
 
 const props = defineProps({
     sessions:    Array,
@@ -80,8 +85,13 @@ function currentExercise(se) {
 }
 
 // ── Actions ───────────────────────────────────────────────────
-function deleteSession(id) {
-    if (confirm('Supprimer cette séance ?')) router.delete(`/sessions/${id}`);
+async function deleteSession(id) {
+    const ok = await openConfirm(
+        'Supprimer la séance',
+        'Cette action est irréversible. La séance et tous ses exercices seront supprimés.',
+        'Supprimer'
+    );
+    if (ok) router.delete(`/sessions/${id}`, { onSuccess: () => toast('Séance supprimée') });
 }
 function startSession(id) {
     router.post('/workout-logs', { session_id: id });
@@ -243,7 +253,8 @@ function formatDate(dateStr) {
             </div>
 
             <!-- Détail session active -->
-            <div v-if="activeSession">
+            <Transition name="tab-fade" mode="out-in">
+            <div v-if="activeSession" :key="activeTab">
 
                 <!-- Header avec actions -->
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;">
@@ -361,6 +372,7 @@ function formatDate(dateStr) {
                 </div>
 
             </div>
+            </Transition>
         </section>
 
         <!-- Lien vers la page planning -->
@@ -575,6 +587,11 @@ select option { background:#161616; }
 
 .fade-enter-active, .fade-leave-active { transition:opacity 0.22s; }
 .fade-enter-from, .fade-leave-to { opacity:0; }
+
+.tab-fade-enter-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.tab-fade-leave-active { transition: opacity 0.12s ease, transform 0.12s ease; }
+.tab-fade-enter-from { opacity: 0; transform: translateY(6px); }
+.tab-fade-leave-to { opacity: 0; transform: translateY(-4px); }
 
 .sheet-enter-active, .sheet-leave-active { transition:transform 0.3s cubic-bezier(0.32,0.72,0,1); }
 .sheet-enter-from, .sheet-leave-to { transform:translateY(100%); }

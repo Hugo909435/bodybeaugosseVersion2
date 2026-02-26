@@ -2,6 +2,11 @@
 import { ref, computed } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
+
+const { openConfirm } = useConfirm();
+const { toast } = useToast();
 
 const props = defineProps({
     exercisesByCategory: Object,
@@ -63,12 +68,6 @@ function toggleEditMuscle(muscle) {
     }
 }
 
-function submitEdit() {
-    editForm.put(`/exercises/${editingExercise.value.id}`, {
-        onSuccess: () => { editingExercise.value = null; },
-    });
-}
-
 const showForm = ref(false);
 const search   = ref('');
 
@@ -93,12 +92,30 @@ const filteredGlobal = computed(() => {
 
 function submit() {
     newForm.post('/exercises', {
-        onSuccess: () => { newForm.reset(); showForm.value = false; },
+        onSuccess: () => {
+            newForm.reset();
+            showForm.value = false;
+            toast('Exercice créé');
+        },
     });
 }
 
-function deleteExercise(id) {
-    if (confirm('Supprimer cet exercice ?')) router.delete(`/exercises/${id}`);
+function submitEdit() {
+    editForm.put(`/exercises/${editingExercise.value.id}`, {
+        onSuccess: () => {
+            editingExercise.value = null;
+            toast('Exercice mis à jour');
+        },
+    });
+}
+
+async function deleteExercise(id) {
+    const ok = await openConfirm(
+        'Supprimer l\'exercice',
+        'Cet exercice sera supprimé définitivement.',
+        'Supprimer'
+    );
+    if (ok) router.delete(`/exercises/${id}`, { onSuccess: () => toast('Exercice supprimé') });
 }
 </script>
 

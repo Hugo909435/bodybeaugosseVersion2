@@ -1,6 +1,18 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { useConfirm } from '@/composables/useConfirm';
+import { useToast } from '@/composables/useToast';
+
+const { state: confirmState, doConfirm, doCancel } = useConfirm();
+const { toasts } = useToast();
+
+function toastStyle(t) {
+    const base = 'display:flex;align-items:center;gap:8px;padding:11px 18px;border-radius:12px;font-size:0.82rem;font-weight:500;max-width:320px;pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,0.4);';
+    if (t.type === 'success') return base + 'background:#0A2A1A;border:1px solid #00C97A44;color:#00C97A;';
+    if (t.type === 'error')   return base + 'background:#2A0A0A;border:1px solid #FF444444;color:#FF4444;';
+    return base + 'background:#1E1E1E;border:1px solid #2a2a2a;color:#aaa;';
+}
 
 defineProps({
     user: Object,
@@ -104,6 +116,48 @@ onUnmounted(() => {
             <slot />
         </div>
 
+        <!-- ── Confirm Modal ───────────────────────────────── -->
+        <Teleport to="body">
+            <Transition name="bbg-fade">
+                <div v-if="confirmState.open"
+                     style="position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);"
+                     @click.self="doCancel">
+                    <Transition name="bbg-slide-up">
+                        <div v-if="confirmState.open"
+                             style="background:#1E1E1E;border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));border-top:1px solid #2a2a2a;">
+                            <div style="width:36px;height:4px;background:#444;border-radius:2px;margin:0 auto 20px;"></div>
+                            <p style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;color:#F0F0F0;margin-bottom:8px;">{{ confirmState.title }}</p>
+                            <p style="font-size:0.85rem;color:#888;margin-bottom:24px;line-height:1.5;">{{ confirmState.message }}</p>
+                            <div style="display:flex;gap:10px;">
+                                <button @click="doCancel"
+                                        style="flex:1;padding:13px;border-radius:12px;border:1px solid #2a2a2a;background:transparent;color:#888;font-size:0.85rem;cursor:pointer;font-family:'DM Sans',sans-serif;">
+                                    Annuler
+                                </button>
+                                <button @click="doConfirm"
+                                        :style="`flex:1;padding:13px;border-radius:12px;border:none;background:${confirmState.confirmColor};color:#fff;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;`">
+                                    {{ confirmState.confirmText }}
+                                </button>
+                            </div>
+                        </div>
+                    </Transition>
+                </div>
+            </Transition>
+        </Teleport>
+
+        <!-- ── Toast Container ─────────────────────────────── -->
+        <Teleport to="body">
+            <div style="position:fixed;bottom:calc(82px + env(safe-area-inset-bottom,0px) + 8px);left:0;right:0;z-index:9998;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;">
+                <TransitionGroup name="bbg-toast">
+                    <div v-for="t in toasts" :key="t.id"
+                         :style="toastStyle(t)">
+                        <span v-if="t.type==='success'">✓</span>
+                        <span v-else-if="t.type==='error'">✕</span>
+                        {{ t.message }}
+                    </div>
+                </TransitionGroup>
+            </div>
+        </Teleport>
+
         <!-- ── Bottom tab bar ──────────────────────────────── -->
         <nav style="position:fixed;bottom:0;left:0;right:0;z-index:30;background:#161616;border-top:1px solid #2a2a2a;display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px);">
 
@@ -158,6 +212,22 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Confirm backdrop fade */
+.bbg-fade-enter-active, .bbg-fade-leave-active { transition: opacity 0.2s ease; }
+.bbg-fade-enter-from, .bbg-fade-leave-to { opacity: 0; }
+
+/* Confirm sheet slide up */
+.bbg-slide-up-enter-active { transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1); }
+.bbg-slide-up-leave-active { transition: transform 0.2s ease; }
+.bbg-slide-up-enter-from, .bbg-slide-up-leave-to { transform: translateY(100%); }
+
+/* Toast transitions */
+.bbg-toast-enter-active { transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+.bbg-toast-leave-active { transition: all 0.2s ease; }
+.bbg-toast-enter-from { opacity: 0; transform: translateY(20px) scale(0.95); }
+.bbg-toast-leave-to { opacity: 0; transform: translateY(-10px) scale(0.95); }
+.bbg-toast-move { transition: transform 0.2s ease; }
+
 .bbg-pulse-dot {
     width: 8px;
     height: 8px;

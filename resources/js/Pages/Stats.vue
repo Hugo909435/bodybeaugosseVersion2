@@ -232,6 +232,9 @@ function pctDelta() {
                 </button>
             </div>
 
+            <Transition name="tab-fade" mode="out-in">
+            <div :key="tab">
+
             <!-- ════════════════════════════════════════════════
                  ONGLET : VUE D'ENSEMBLE
             ═════════════════════════════════════════════════ -->
@@ -673,6 +676,9 @@ function pctDelta() {
 
             </div>
 
+            </div>
+            </Transition>
+
     </AppLayout>
 </template>
 
@@ -683,4 +689,9 @@ function pctDelta() {
 }
 .pr-card { animation: prGlow 2.5s ease-in-out infinite; }
 select option { background: #161616; }
+
+.tab-fade-enter-active { transition: opacity 0.18s ease, transform 0.18s ease; }
+.tab-fade-leave-active { transition: opacity 0.12s ease, transform 0.12s ease; }
+.tab-fade-enter-from { opacity: 0; transform: translateY(6px); }
+.tab-fade-leave-to { opacity: 0; transform: translateY(-4px); }
 </style>
