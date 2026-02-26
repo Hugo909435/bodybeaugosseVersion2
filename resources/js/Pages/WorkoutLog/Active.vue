@@ -139,11 +139,22 @@ async function scheduleServerPush(seconds) {
             return;
         }
         alert('BBG debug: subscriptionId=' + subscriptionId.slice(0, 20) + '...');
-        const res  = await fetch('/push/rest-timer', {
-            method:  'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
-            body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
-        });
+        const controller = new AbortController();
+        const timeout    = setTimeout(() => controller.abort(), 10000);
+        let res;
+        try {
+            res = await fetch('/push/rest-timer', {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
+                body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
+                signal:  controller.signal,
+            });
+        } catch (e) {
+            alert('BBG debug: fetch timeout ou réseau — ' + e.message);
+            return;
+        } finally {
+            clearTimeout(timeout);
+        }
         if (!res.ok) {
             const text = await res.text();
             alert(`Push error ${res.status}: ${text.slice(0, 200)}`);

@@ -15,7 +15,7 @@ class PushController extends Controller
             'subscription_id' => 'required|string',
         ]);
 
-        $response = Http::withHeaders([
+        $response = Http::timeout(8)->withHeaders([
             'Authorization' => 'Key ' . config('services.onesignal.api_key'),
             'Content-Type'  => 'application/json',
         ])->post('https://onesignal.com/api/v1/notifications', [
