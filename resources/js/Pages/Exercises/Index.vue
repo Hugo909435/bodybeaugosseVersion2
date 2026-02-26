@@ -289,12 +289,31 @@ function deleteExercise(id) {
 
                             <!-- Muscles -->
                             <div>
-                                <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px;">
-                                    Muscles *
-                                    <span v-if="editForm.muscles.length" style="color:#E8372A;margin-left:6px;">
-                                        {{ editForm.muscles.length }} sélectionné{{ editForm.muscles.length > 1 ? 's' : '' }}
+                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;">
+                                        Muscles *
+                                        <span v-if="editForm.muscles.length" style="color:#E8372A;margin-left:6px;">
+                                            {{ editForm.muscles.length }} sélectionné{{ editForm.muscles.length > 1 ? 's' : '' }}
+                                        </span>
+                                    </label>
+                                    <button v-if="editForm.muscles.length" type="button"
+                                            @click="editForm.muscles = []"
+                                            style="font-size:0.68rem;color:#555;background:transparent;border:1px solid #2a2a2a;border-radius:6px;padding:3px 8px;cursor:pointer;">
+                                        Réinitialiser
+                                    </button>
+                                </div>
+
+                                <!-- Chips des muscles actuellement sélectionnés -->
+                                <div v-if="editForm.muscles.length" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;padding:10px;background:#0D0D0D;border-radius:10px;border:1px solid #1e1e1e;">
+                                    <span v-for="m in editForm.muscles" :key="m"
+                                          style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:0.72rem;background:#222;color:#ccc;border:1px solid #333;">
+                                        {{ m }}
+                                        <button type="button" @click="toggleEditMuscle(m)"
+                                                style="background:none;border:none;color:#666;cursor:pointer;font-size:0.85rem;line-height:1;padding:0;display:flex;align-items:center;">✕</button>
                                     </span>
-                                </label>
+                                </div>
+
+                                <!-- Sélecteur groupé -->
                                 <div style="display:flex;flex-direction:column;gap:10px;">
                                     <div v-for="(subMuscles, group) in MUSCLE_GROUPS" :key="group">
                                         <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#444;margin-bottom:5px;">{{ group }}</div>
