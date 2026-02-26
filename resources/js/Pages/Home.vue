@@ -88,7 +88,12 @@ function startSession(id) {
 }
 
 // ── Affichage muscles (groupé / détaillé) ─────────────────────
-const detailedMuscles = ref(false);
+const muscleDisplay = ref('grouped'); // 'grouped' | 'detailed' | 'hidden'
+
+function cycleMuscleDisplay() {
+    const cycle = { grouped: 'detailed', detailed: 'hidden', hidden: 'grouped' };
+    muscleDisplay.value = cycle[muscleDisplay.value];
+}
 
 const MUSCLE_PARENT = {};
 for (const [group, subs] of Object.entries({
@@ -114,8 +119,8 @@ for (const [group, subs] of Object.entries({
 }
 
 function displayMuscles(muscles) {
-    if (!muscles?.length) return [];
-    if (detailedMuscles.value) return muscles;
+    if (!muscles?.length || muscleDisplay.value === 'hidden') return [];
+    if (muscleDisplay.value === 'detailed') return muscles;
     const seen = new Set();
     const result = [];
     for (const m of muscles) {
@@ -257,13 +262,15 @@ function formatDate(dateStr) {
                                 style="background:#00C97A18;border:1px solid #00C97A44;color:#00C97A;height:34px;padding:0 12px;border-radius:8px;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:0.85rem;letter-spacing:1px;white-space:nowrap;">
                             ▶ Lancer
                         </button>
-                        <!-- Toggle muscles groupé/détaillé -->
-                        <button @click="detailedMuscles = !detailedMuscles"
+                        <!-- Toggle muscles groupé / détaillé / masqué -->
+                        <button @click="cycleMuscleDisplay"
                                 style="height:34px;padding:0 10px;border-radius:8px;cursor:pointer;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;border:1px solid;transition:all 0.15s;white-space:nowrap;"
-                                :style="detailedMuscles
+                                :style="muscleDisplay === 'detailed'
                                     ? 'background:#1A6EFF18;border-color:#1A6EFF55;color:#1A6EFF;'
-                                    : 'background:#1a1a1a;border-color:#222;color:#444;'">
-                            {{ detailedMuscles ? 'Détaillé' : 'Groupé' }}
+                                    : muscleDisplay === 'hidden'
+                                        ? 'background:#1a1a1a;border-color:#1a1a1a;color:#2a2a2a;'
+                                        : 'background:#1a1a1a;border-color:#222;color:#444;'">
+                            {{ muscleDisplay === 'detailed' ? 'Détaillé' : muscleDisplay === 'hidden' ? 'Masqué' : 'Groupé' }}
                         </button>
                         <Link :href="`/sessions/${activeSession.id}/edit`"
                               style="background:#1a1a1a;border:1px solid #222;color:#666;width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:0.85rem;">
