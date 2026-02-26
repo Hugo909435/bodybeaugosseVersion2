@@ -7,6 +7,7 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <meta name="apple-mobile-web-app-title" content="BBG">
         <meta name="theme-color" content="#0D0D0D">
+        <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <link rel="manifest" href="/manifest.json">
         <link rel="apple-touch-icon" href="/assets/colored-logo.png">

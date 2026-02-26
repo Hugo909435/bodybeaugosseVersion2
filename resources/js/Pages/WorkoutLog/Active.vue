@@ -93,7 +93,7 @@ function updateTimer() {
 }
 // ── Notifications OneSignal ────────────────────────────────────
 function getCsrfToken() {
-    return decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+    return document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 }
 
 function getOneSignalSubscriptionId() {
@@ -119,7 +119,7 @@ async function cancelServerPush() {
     try {
         await fetch('/push/cancel', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ notification_id: pendingPushId.value }),
         });
     } catch (e) { /* ignore */ }
@@ -133,7 +133,7 @@ async function scheduleServerPush(seconds) {
         if (!subscriptionId) return;
         const res  = await fetch('/push/rest-timer', {
             method:  'POST',
-            headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
         });
         const data = await res.json();
