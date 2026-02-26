@@ -5,7 +5,22 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 
 window.OneSignalDeferred = window.OneSignalDeferred || [];
 window.OneSignalDeferred.push(function (OneSignal) {
-    OneSignal.init({ appId: import.meta.env.VITE_ONESIGNAL_APP_ID });
+    OneSignal.init({
+        appId: import.meta.env.VITE_ONESIGNAL_APP_ID,
+        promptOptions: {
+            slidedown: {
+                prompts: [{
+                    type: 'push',
+                    autoPrompt: true,
+                    text: {
+                        actionMessage: 'Reçois une notification quand ta récupération est terminée 💪',
+                        acceptButton: 'Autoriser',
+                        cancelButton: 'Plus tard',
+                    },
+                }],
+            },
+        },
+    });
 });
 
 router.on('invalid', (event) => {
