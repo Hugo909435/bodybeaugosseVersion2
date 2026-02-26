@@ -22,14 +22,13 @@ class PushController extends Controller
             'app_id'                   => config('services.onesignal.app_id'),
             'include_subscription_ids' => [$request->subscription_id],
             'headings'                 => ['en' => 'Finito la pause ! 🧌'],
-            'contents'                 => ['en' => ''],
+            'contents'                 => ['en' => 'Ta récup est terminée 💪'],
             'send_after'               => now()->addSeconds($request->seconds)->format('Y-m-d H:i:s \G\M\T+0000'),
         ]);
 
         return response()->json([
             'ok'              => true,
             'notification_id' => $response->json()['id'] ?? null,
-            '_debug'          => $response->json(),
         ]);
     }
 
