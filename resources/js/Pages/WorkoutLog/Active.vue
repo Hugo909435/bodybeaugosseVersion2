@@ -127,45 +127,19 @@ async function cancelServerPush() {
 }
 
 async function scheduleServerPush(seconds) {
-    alert('BBG debug: scheduleServerPush appelé, seconds=' + seconds);
-    if (localStorage.getItem('bbg_push_enabled') === 'false') {
-        alert('BBG debug: push désactivé dans localStorage');
-        return;
-    }
+    if (localStorage.getItem('bbg_push_enabled') === 'false') return;
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
-        if (!subscriptionId) {
-            alert('BBG debug: subscriptionId est NULL');
-            return;
-        }
-        alert('BBG debug: subscriptionId=' + subscriptionId.slice(0, 20) + '...');
-        const controller = new AbortController();
-        const timeout    = setTimeout(() => controller.abort(), 10000);
-        let res;
-        try {
-            res = await fetch('/push/rest-timer', {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
-                body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
-                signal:  controller.signal,
-            });
-        } catch (e) {
-            alert('BBG debug: fetch timeout ou réseau — ' + e.message);
-            return;
-        } finally {
-            clearTimeout(timeout);
-        }
-        if (!res.ok) {
-            const text = await res.text();
-            alert(`Push error ${res.status}: ${text.slice(0, 200)}`);
-            return;
-        }
+        if (!subscriptionId) return;
+        const res = await fetch('/push/rest-timer', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
+            body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
+        });
+        if (!res.ok) return;
         const data = await res.json();
         pendingPushId.value = data.notification_id ?? null;
-        alert('id=' + (data.notification_id ?? 'NULL') + ' | ' + JSON.stringify(data._debug).slice(0, 300));
-    } catch (e) {
-        alert(`Push fetch error: ${e.message}`);
-    }
+    } catch (e) { /* ignore */ }
 }
 
 onMounted(() => {
