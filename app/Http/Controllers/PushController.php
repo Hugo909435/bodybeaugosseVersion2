@@ -29,6 +29,7 @@ class PushController extends Controller
         return response()->json([
             'ok'              => true,
             'notification_id' => $response->json()['id'] ?? null,
+            '_debug'          => $response->json(),
         ]);
     }
 
