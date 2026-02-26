@@ -19,9 +19,22 @@ function toggleSupplements() {
 
 // Toggle notifications (stocké localement — par appareil)
 const pushEnabled = ref(localStorage.getItem('bbg_push_enabled') !== 'false');
+const pushPermission = ref(typeof Notification !== 'undefined' ? Notification.permission : 'default');
+
 function togglePush() {
     pushEnabled.value = !pushEnabled.value;
     localStorage.setItem('bbg_push_enabled', pushEnabled.value ? 'true' : 'false');
+    if (pushEnabled.value && pushPermission.value !== 'granted') {
+        requestPushPermission();
+    }
+}
+
+function requestPushPermission() {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async (OneSignal) => {
+        await OneSignal.Notifications.requestPermission();
+        pushPermission.value = Notification.permission;
+    });
 }
 </script>
 
@@ -116,11 +129,16 @@ function togglePush() {
                     </button>
                 </div>
 
-                <div style="padding:10px 16px 14px;border-top:1px solid #1a1a1a;">
+                <div style="padding:10px 16px 14px;border-top:1px solid #1a1a1a;display:flex;align-items:center;justify-content:space-between;gap:12px;">
                     <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;"
-                          :style="pushEnabled ? 'color:#6C63FF;' : 'color:#444;'">
-                        {{ pushEnabled ? '● Actif' : '○ Inactif' }}
+                          :style="pushEnabled && pushPermission === 'granted' ? 'color:#6C63FF;' : 'color:#444;'">
+                        {{ pushEnabled && pushPermission === 'granted' ? '● Actif' : '○ Inactif' }}
                     </span>
+                    <button v-if="pushEnabled && pushPermission !== 'granted'"
+                            @click="requestPushPermission"
+                            style="font-size:0.7rem;padding:6px 14px;border-radius:8px;border:1px solid #6C63FF;color:#6C63FF;background:transparent;cursor:pointer;white-space:nowrap;">
+                        {{ pushPermission === 'denied' ? 'Autoriser dans les réglages' : 'Autoriser les notifications' }}
+                    </button>
                 </div>
             </div>
 
