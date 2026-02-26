@@ -155,12 +155,6 @@ async function requestPushPermission() {
                 </div>
 
                 <div style="padding:10px 16px 14px;border-top:1px solid #1a1a1a;display:flex;flex-direction:column;gap:8px;">
-                    <!-- Debug temporaire -->
-                    <div style="font-size:0.6rem;color:#444;line-height:1.6;">
-                        Permission: <span style="color:#888;">{{ pushPermission }}</span> ·
-                        Abonné: <span style="color:#888;">{{ hasSubscription ? 'oui' : 'non' }}</span> ·
-                        Activé: <span style="color:#888;">{{ pushEnabled ? 'oui' : 'non' }}</span>
-                    </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
                         <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;"
                               :style="pushEnabled && hasSubscription ? 'color:#6C63FF;' : 'color:#444;'">
