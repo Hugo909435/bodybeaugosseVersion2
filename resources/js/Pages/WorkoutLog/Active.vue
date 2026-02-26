@@ -151,6 +151,7 @@ async function scheduleServerPush(seconds) {
         }
         const data = await res.json();
         pendingPushId.value = data.notification_id ?? null;
+        alert('BBG debug: notification_id=' + (data.notification_id ?? 'NULL') + ' ok=' + data.ok);
     } catch (e) {
         alert(`Push fetch error: ${e.message}`);
     }
