@@ -21,8 +21,8 @@ class PushController extends Controller
         ])->post('https://onesignal.com/api/v1/notifications', [
             'app_id'                   => config('services.onesignal.app_id'),
             'include_subscription_ids' => [$request->subscription_id],
-            'headings'                 => ['en' => 'On y retourne body beau gosse ! 🔥'],
-            'contents'                 => ['en' => 'La récupération est terminée — en position !'],
+            'headings'                 => ['en' => 'Finito la pause ! 🧌'],
+            'contents'                 => ['en' => ''],
             'send_after'               => now()->addSeconds($request->seconds)->format('Y-m-d H:i:s \G\M\T+0000'),
         ]);
 
