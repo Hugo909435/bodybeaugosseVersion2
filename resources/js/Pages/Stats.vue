@@ -94,6 +94,41 @@ const maxWeekCount = computed(() => Math.max(...(props.sessionsByWeek ?? []).map
 // ── Donut musculaire ──────────────────────────────────────────
 const PIE_COLORS = ['#E8372A','#1A6EFF','#00C97A','#FF8C00','#9B59B6','#00BCD4','#FFD700','#FF69B4'];
 
+const MUSCLE_GROUPS = {
+    'Pectoraux':         ['Pectoraux (chef claviculaire)', 'Pectoraux (chef sternal)', 'Pectoraux (chef costal)'],
+    'Épaules':           ['Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur'],
+    'Triceps':           ['Triceps (chef long)', 'Triceps (chef latéral)', 'Triceps (chef médial)'],
+    'Biceps':            ['Biceps (chef long)', 'Biceps (chef court)'],
+    'Avant-bras':        ['Avant-bras (fléchisseurs)', 'Avant-bras (extenseurs)', 'Brachial'],
+    'Grand dorsal':      ['Grand dorsal'],
+    'Trapèze':           ['Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)'],
+    'Rhomboïdes':        ['Rhomboïdes'],
+    'Érecteurs spinaux': ['Érecteurs spinaux'],
+    'Quadriceps':        ['Quadriceps (droit fémoral)', 'Quadriceps (vaste latéral)', 'Quadriceps (vaste médial)'],
+    'Ischio-jambiers':   ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+    'Fessiers':          ['Grand fessier', 'Moyen fessier', 'Petit fessier'],
+    'Adducteurs':        ['Adducteurs (long)', 'Adducteurs (court)', 'Gracile'],
+    'Abducteurs':        ['Abducteurs'],
+    'Mollets':           ['Gastrocnémien (chef médial)', 'Gastrocnémien (chef latéral)', 'Soléaire'],
+    'Abdominaux':        ['Abdominaux (droit)', 'Obliques (internes)', 'Obliques (externes)', 'Transverse'],
+    'Core':              ['Core (stabilisateurs)'],
+};
+
+const muscleViewMode = ref('group'); // 'group' | 'detail'
+
+const groupedPieData = computed(() => {
+    const raw   = props.muscleDistribution ?? [];
+    const agg   = {};
+    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        const vol = raw.filter(d => muscles.includes(d.muscle)).reduce((sum, d) => sum + d.volume, 0);
+        if (vol > 0) agg[group] = vol;
+    }
+    const total = Object.values(agg).reduce((s, v) => s + v, 0);
+    return Object.entries(agg)
+        .map(([muscle, volume]) => ({ muscle, volume, percentage: Math.round((volume / total) * 100) }))
+        .sort((a, b) => b.volume - a.volume);
+});
+
 function polarXY(cx, cy, r, deg) {
     const rad = deg * Math.PI / 180;
     return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
@@ -111,7 +146,9 @@ function arcDonut(cx, cy, ro, ri, a1, a2) {
     ].join(' ');
 }
 const pieSegments = computed(() => {
-    const data  = (props.muscleDistribution ?? []).slice(0, 8);
+    const data  = muscleViewMode.value === 'group'
+        ? groupedPieData.value.slice(0, 8)
+        : (props.muscleDistribution ?? []);
     const total = data.reduce((s, d) => s + d.volume, 0);
     if (!total) return [];
     let angle = -90;
@@ -231,11 +268,29 @@ function pctDelta() {
             ═════════════════════════════════════════════════ -->
             <div v-if="tab === 'muscles'">
 
+                <!-- Toggle Groupe / Détaillé -->
+                <div style="display:flex;gap:6px;margin-bottom:14px;">
+                    <button @click="muscleViewMode = 'group'"
+                            style="padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="muscleViewMode === 'group'
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Groupe
+                    </button>
+                    <button @click="muscleViewMode = 'detail'"
+                            style="padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="muscleViewMode === 'detail'
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Détaillé
+                    </button>
+                </div>
+
                 <!-- Donut pie -->
                 <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
                     <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Répartition musculaire</div>
                     <div v-if="!pieSegments.length" style="color:#444;font-size:0.78rem;">Aucune donnée (ajoute des muscles à tes exercices).</div>
-                    <div v-else style="display:flex;align-items:center;gap:16px;">
+                    <div v-else style="display:flex;align-items:flex-start;gap:16px;">
                         <!-- Donut SVG -->
                         <svg viewBox="0 0 100 100" style="width:120px;height:120px;flex-shrink:0;">
                             <path v-for="seg in pieSegments" :key="seg.muscle"
@@ -243,12 +298,12 @@ function pctDelta() {
                             <circle cx="50" cy="50" r="22" fill="#161616"/>
                         </svg>
                         <!-- Légende -->
-                        <div style="flex:1;display:flex;flex-direction:column;gap:7px;min-width:0;">
+                        <div style="flex:1;display:flex;flex-direction:column;gap:7px;min-width:0;max-height:200px;overflow-y:auto;">
                             <div v-for="seg in pieSegments" :key="seg.muscle"
                                  style="display:flex;align-items:center;gap:8px;">
                                 <div style="width:8px;height:8px;border-radius:2px;flex-shrink:0;"
                                      :style="`background:${seg.color}`"></div>
-                                <span style="font-size:0.78rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ seg.muscle }}</span>
+                                <span style="font-size:0.75rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ seg.muscle }}</span>
                                 <span style="font-size:0.72rem;color:#555;flex-shrink:0;">{{ seg.percentage }}%</span>
                             </div>
                         </div>

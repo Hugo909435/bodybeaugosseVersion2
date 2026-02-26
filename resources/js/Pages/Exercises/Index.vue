@@ -10,20 +10,25 @@ const props = defineProps({
 
 const CATEGORIES = ['Push', 'Pull', 'Legs', 'Core', 'Cardio', 'Full Body', 'Autre'];
 
-const MUSCLES = [
-    // Pectoraux
-    'Pectoraux', 'Pectoraux supérieurs', 'Pectoraux inférieurs',
-    // Épaules
-    'Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur',
-    // Bras
-    'Triceps', 'Biceps', 'Brachial', 'Avant-bras',
-    // Dos
-    'Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux',
-    // Jambes
-    'Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets', 'Soléaire',
-    // Core
-    'Abdominaux', 'Obliques', 'Core',
-];
+const MUSCLE_GROUPS = {
+    'Pectoraux':         ['Pectoraux (chef claviculaire)', 'Pectoraux (chef sternal)', 'Pectoraux (chef costal)'],
+    'Épaules':           ['Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur'],
+    'Triceps':           ['Triceps (chef long)', 'Triceps (chef latéral)', 'Triceps (chef médial)'],
+    'Biceps':            ['Biceps (chef long)', 'Biceps (chef court)'],
+    'Avant-bras':        ['Avant-bras (fléchisseurs)', 'Avant-bras (extenseurs)', 'Brachial'],
+    'Grand dorsal':      ['Grand dorsal'],
+    'Trapèze':           ['Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)'],
+    'Rhomboïdes':        ['Rhomboïdes'],
+    'Érecteurs spinaux': ['Érecteurs spinaux'],
+    'Quadriceps':        ['Quadriceps (droit fémoral)', 'Quadriceps (vaste latéral)', 'Quadriceps (vaste médial)'],
+    'Ischio-jambiers':   ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+    'Fessiers':          ['Grand fessier', 'Moyen fessier', 'Petit fessier'],
+    'Adducteurs':        ['Adducteurs (long)', 'Adducteurs (court)', 'Gracile'],
+    'Abducteurs':        ['Abducteurs'],
+    'Mollets':           ['Gastrocnémien (chef médial)', 'Gastrocnémien (chef latéral)', 'Soléaire'],
+    'Abdominaux':        ['Abdominaux (droit)', 'Obliques (internes)', 'Obliques (externes)', 'Transverse'],
+    'Core':              ['Core (stabilisateurs)'],
+};
 
 const newForm = useForm({
     name:     '',
@@ -103,15 +108,20 @@ function deleteExercise(id) {
                             Muscles *
                             <span v-if="newForm.muscles.length" style="color:#E8372A;margin-left:6px;">{{ newForm.muscles.length }} sélectionné{{ newForm.muscles.length > 1 ? 's' : '' }}</span>
                         </label>
-                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                            <button v-for="m in MUSCLES" :key="m" type="button"
-                                    @click="toggleMuscle(m)"
-                                    style="padding:6px 12px;border-radius:20px;font-size:0.75rem;cursor:pointer;transition:all 0.15s;border:1.5px solid;"
-                                    :style="newForm.muscles.includes(m)
-                                        ? 'background:#E8372A;color:#fff;border-color:#E8372A;font-weight:600;'
-                                        : 'background:transparent;color:#555;border-color:#2a2a2a;'">
-                                {{ m }}
-                            </button>
+                        <div style="display:flex;flex-direction:column;gap:10px;">
+                            <div v-for="(subMuscles, group) in MUSCLE_GROUPS" :key="group">
+                                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#444;margin-bottom:5px;">{{ group }}</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                                    <button v-for="m in subMuscles" :key="m" type="button"
+                                            @click="toggleMuscle(m)"
+                                            style="padding:5px 11px;border-radius:20px;font-size:0.73rem;cursor:pointer;transition:all 0.15s;border:1.5px solid;"
+                                            :style="newForm.muscles.includes(m)
+                                                ? 'background:#E8372A;color:#fff;border-color:#E8372A;font-weight:600;'
+                                                : 'background:transparent;color:#555;border-color:#2a2a2a;'">
+                                        {{ m }}
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <p v-if="newForm.errors.muscles" style="color:#E8372A;font-size:0.78rem;margin-top:6px;">{{ newForm.errors.muscles }}</p>
                     </div>
