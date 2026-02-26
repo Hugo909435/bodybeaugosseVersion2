@@ -130,15 +130,25 @@ async function scheduleServerPush(seconds) {
     if (localStorage.getItem('bbg_push_enabled') === 'false') return;
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
-        if (!subscriptionId) return;
+        if (!subscriptionId) {
+            console.warn('BBG: no OneSignal subscription ID');
+            return;
+        }
         const res  = await fetch('/push/rest-timer', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
         });
+        if (!res.ok) {
+            const text = await res.text();
+            alert(`Push error ${res.status}: ${text.slice(0, 200)}`);
+            return;
+        }
         const data = await res.json();
         pendingPushId.value = data.notification_id ?? null;
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+        alert(`Push fetch error: ${e.message}`);
+    }
 }
 
 onMounted(() => {
