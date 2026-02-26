@@ -31,6 +31,7 @@ window.OneSignalDeferred.push((OneSignal) => {
 const needsActivation = computed(() =>
     pushEnabled.value && (pushPermission.value !== 'granted' || !hasSubscription.value)
 );
+const activating = ref(false);
 
 function togglePush() {
     pushEnabled.value = !pushEnabled.value;
@@ -38,12 +39,24 @@ function togglePush() {
     if (pushEnabled.value) requestPushPermission();
 }
 
-function requestPushPermission() {
+async function requestPushPermission() {
+    activating.value = true;
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async (OneSignal) => {
-        await OneSignal.Notifications.requestPermission();
-        pushPermission.value  = Notification.permission;
-        hasSubscription.value = !!OneSignal.User.PushSubscription.id;
+        try {
+            await OneSignal.Notifications.requestPermission();
+            pushPermission.value = Notification.permission;
+
+            if (Notification.permission === 'granted') {
+                await OneSignal.User.PushSubscription.optIn();
+                await new Promise(r => setTimeout(r, 1500));
+                hasSubscription.value = !!OneSignal.User.PushSubscription.id;
+            }
+        } catch (e) {
+            console.error('OneSignal error:', e);
+        } finally {
+            activating.value = false;
+        }
     });
 }
 </script>
@@ -146,8 +159,10 @@ function requestPushPermission() {
                     </span>
                     <button v-if="needsActivation"
                             @click="requestPushPermission"
-                            style="font-size:0.7rem;padding:6px 14px;border-radius:8px;border:1px solid #6C63FF;color:#6C63FF;background:transparent;cursor:pointer;white-space:nowrap;">
-                        {{ pushPermission === 'denied' ? 'Autoriser dans les réglages' : 'Activer les notifications' }}
+                            :disabled="activating"
+                            style="font-size:0.7rem;padding:6px 14px;border-radius:8px;border:1px solid #6C63FF;color:#6C63FF;background:transparent;cursor:pointer;white-space:nowrap;transition:opacity 0.2s;"
+                            :style="activating ? 'opacity:0.5' : ''">
+                        {{ activating ? 'Activation…' : pushPermission === 'denied' ? 'Autoriser dans les réglages' : 'Activer les notifications' }}
                     </button>
                 </div>
             </div>

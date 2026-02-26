@@ -4,8 +4,8 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 
 window.OneSignalDeferred = window.OneSignalDeferred || [];
-window.OneSignalDeferred.push(function (OneSignal) {
-    OneSignal.init({
+window.OneSignalDeferred.push(async function (OneSignal) {
+    await OneSignal.init({
         appId: import.meta.env.VITE_ONESIGNAL_APP_ID,
         promptOptions: {
             slidedown: {
@@ -21,6 +21,11 @@ window.OneSignalDeferred.push(function (OneSignal) {
             },
         },
     });
+
+    // Si permission déjà accordée, s'assurer que l'abonnement OneSignal est actif
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        await OneSignal.User.PushSubscription.optIn();
+    }
 });
 
 router.on('invalid', (event) => {
