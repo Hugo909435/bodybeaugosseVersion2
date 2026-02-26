@@ -97,10 +97,11 @@ function getCsrfToken() {
 }
 
 async function getOneSignalSubscriptionId() {
-    for (let i = 0; i < 10; i++) {
+    // 20 tentatives × 500ms = 10s (laisse le temps à optIn() de s'enregistrer)
+    for (let i = 0; i < 20; i++) {
         const id = window.OneSignal?.User?.PushSubscription?.id;
         if (id) return id;
-        await new Promise(r => setTimeout(r, 300));
+        await new Promise(r => setTimeout(r, 500));
     }
     return null;
 }
@@ -108,7 +109,9 @@ async function getOneSignalSubscriptionId() {
 async function requestPushPermission() {
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async (OneSignal) => {
-        await OneSignal.Notifications.requestPermission();
+        try {
+            await OneSignal.User.PushSubscription.optIn();
+        } catch (e) { /* ignore — l'utilisateur a peut-être refusé */ }
     });
 }
 

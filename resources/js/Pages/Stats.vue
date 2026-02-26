@@ -117,11 +117,13 @@ const MUSCLE_GROUPS = {
 const muscleViewMode = ref('group'); // 'group' | 'detail'
 
 const groupedPieData = computed(() => {
-    const raw   = props.muscleDistribution ?? [];
-    const agg   = {};
-    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const vol = raw.filter(d => muscles.includes(d.muscle)).reduce((sum, d) => sum + d.volume, 0);
-        if (vol > 0) agg[group] = vol;
+    const raw = props.muscleDistribution ?? [];
+    const agg = {};
+    for (const d of raw) {
+        // Nouveau nom de sous-muscle → cherche le groupe parent
+        // Ancien nom = directement le nom du groupe → l'utilise tel quel
+        const group = MUSCLE_PARENT[d.muscle] ?? (MUSCLE_GROUPS[d.muscle] ? d.muscle : null);
+        if (group) agg[group] = (agg[group] ?? 0) + d.volume;
     }
     const total = Object.values(agg).reduce((s, v) => s + v, 0);
     return Object.entries(agg)
