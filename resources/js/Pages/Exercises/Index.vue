@@ -37,9 +37,11 @@ const newForm = useForm({
 });
 
 function toggleMuscle(muscle) {
-    const idx = newForm.muscles.indexOf(muscle);
-    if (idx === -1) newForm.muscles.push(muscle);
-    else newForm.muscles.splice(idx, 1);
+    if (newForm.muscles.includes(muscle)) {
+        newForm.muscles = newForm.muscles.filter(m => m !== muscle);
+    } else {
+        newForm.muscles = [...newForm.muscles, muscle];
+    }
 }
 
 // ── Édition exercice custom ────────────────────────────────────
@@ -54,9 +56,11 @@ function startEdit(ex) {
 }
 
 function toggleEditMuscle(muscle) {
-    const idx = editForm.muscles.indexOf(muscle);
-    if (idx === -1) editForm.muscles.push(muscle);
-    else editForm.muscles.splice(idx, 1);
+    if (editForm.muscles.includes(muscle)) {
+        editForm.muscles = editForm.muscles.filter(m => m !== muscle);
+    } else {
+        editForm.muscles = [...editForm.muscles, muscle];
+    }
 }
 
 function submitEdit() {
