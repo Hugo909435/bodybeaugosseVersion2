@@ -64,7 +64,7 @@ onUnmounted(() => {
         </component>
 
         <!-- ── Top bar ─────────────────────────────────────── -->
-        <header style="position:sticky;top:0;z-index:30;background:#161616;border-bottom:1px solid #2a2a2a;height:52px;display:flex;align-items:center;padding:0 16px;justify-content:space-between;padding-top:env(safe-area-inset-top,0);">
+        <header style="position:sticky;top:0;z-index:30;background:#161616;border-bottom:1px solid #2a2a2a;min-height:52px;display:flex;align-items:center;padding:0 16px;padding-top:env(safe-area-inset-top,0);justify-content:space-between;">
             <Link href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
                 <img src="/assets/colored-logo.png" alt="BBG" style="height:30px;width:auto;"/>
                 <span style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:#F0F0F0;letter-spacing:3px;">Body Beau Gosse</span>
@@ -100,7 +100,7 @@ onUnmounted(() => {
         </Link>
 
         <!-- ── Content ─────────────────────────────────────── -->
-        <div style="padding:16px 14px 82px 14px;">
+        <div style="padding:16px 14px calc(82px + env(safe-area-inset-bottom, 0px)) 14px;">
             <slot />
         </div>
 
