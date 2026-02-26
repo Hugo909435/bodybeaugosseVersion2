@@ -96,13 +96,13 @@ function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 }
 
-function getOneSignalSubscriptionId() {
-    return new Promise((resolve) => {
-        window.OneSignalDeferred = window.OneSignalDeferred || [];
-        window.OneSignalDeferred.push((OneSignal) => {
-            resolve(OneSignal.User.PushSubscription.id ?? null);
-        });
-    });
+async function getOneSignalSubscriptionId() {
+    for (let i = 0; i < 10; i++) {
+        const id = window.OneSignal?.User?.PushSubscription?.id;
+        if (id) return id;
+        await new Promise(r => setTimeout(r, 300));
+    }
+    return null;
 }
 
 async function requestPushPermission() {
