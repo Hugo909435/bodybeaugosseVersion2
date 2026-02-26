@@ -87,6 +87,44 @@ function startSession(id) {
     router.post('/workout-logs', { session_id: id });
 }
 
+// ── Affichage muscles (groupé / détaillé) ─────────────────────
+const detailedMuscles = ref(false);
+
+const MUSCLE_PARENT = {};
+for (const [group, subs] of Object.entries({
+    'Pectoraux':         ['Pectoraux (chef claviculaire)', 'Pectoraux (chef sternal)', 'Pectoraux (chef costal)'],
+    'Épaules':           ['Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur'],
+    'Triceps':           ['Triceps (chef long)', 'Triceps (chef latéral)', 'Triceps (chef médial)'],
+    'Biceps':            ['Biceps (chef long)', 'Biceps (chef court)'],
+    'Avant-bras':        ['Avant-bras (fléchisseurs)', 'Avant-bras (extenseurs)', 'Brachial'],
+    'Grand dorsal':      ['Grand dorsal'],
+    'Trapèze':           ['Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)'],
+    'Rhomboïdes':        ['Rhomboïdes'],
+    'Érecteurs spinaux': ['Érecteurs spinaux'],
+    'Quadriceps':        ['Quadriceps (droit fémoral)', 'Quadriceps (vaste latéral)', 'Quadriceps (vaste médial)'],
+    'Ischio-jambiers':   ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+    'Fessiers':          ['Grand fessier', 'Moyen fessier', 'Petit fessier'],
+    'Adducteurs':        ['Adducteurs (long)', 'Adducteurs (court)', 'Gracile'],
+    'Abducteurs':        ['Abducteurs'],
+    'Mollets':           ['Gastrocnémien (chef médial)', 'Gastrocnémien (chef latéral)', 'Soléaire'],
+    'Abdominaux':        ['Abdominaux (droit)', 'Obliques (internes)', 'Obliques (externes)', 'Transverse'],
+    'Core':              ['Core (stabilisateurs)'],
+})) {
+    for (const m of subs) MUSCLE_PARENT[m] = group;
+}
+
+function displayMuscles(muscles) {
+    if (!muscles?.length) return [];
+    if (detailedMuscles.value) return muscles;
+    const seen = new Set();
+    const result = [];
+    for (const m of muscles) {
+        const parent = MUSCLE_PARENT[m] ?? m;
+        if (!seen.has(parent)) { seen.add(parent); result.push(parent); }
+    }
+    return result;
+}
+
 // ── Historique bottom sheet ───────────────────────────────────
 const historyPanel = ref({ open: false, exerciseName: '', data: [], loading: false });
 
@@ -219,6 +257,14 @@ function formatDate(dateStr) {
                                 style="background:#00C97A18;border:1px solid #00C97A44;color:#00C97A;height:34px;padding:0 12px;border-radius:8px;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:0.85rem;letter-spacing:1px;white-space:nowrap;">
                             ▶ Lancer
                         </button>
+                        <!-- Toggle muscles groupé/détaillé -->
+                        <button @click="detailedMuscles = !detailedMuscles"
+                                style="height:34px;padding:0 10px;border-radius:8px;cursor:pointer;font-size:0.65rem;font-weight:700;letter-spacing:0.5px;border:1px solid;transition:all 0.15s;white-space:nowrap;"
+                                :style="detailedMuscles
+                                    ? 'background:#1A6EFF18;border-color:#1A6EFF55;color:#1A6EFF;'
+                                    : 'background:#1a1a1a;border-color:#222;color:#444;'">
+                            {{ detailedMuscles ? 'Détaillé' : 'Groupé' }}
+                        </button>
                         <Link :href="`/sessions/${activeSession.id}/edit`"
                               style="background:#1a1a1a;border:1px solid #222;color:#666;width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:0.85rem;">
                             ✏️
@@ -261,7 +307,7 @@ function formatDate(dateStr) {
                                     {{ currentExercise(se)?.name }}
                                 </div>
                                 <div style="display:flex;align-items:center;gap:6px;margin-top:3px;flex-wrap:wrap;">
-                                    <span v-for="m in (currentExercise(se)?.muscles ?? [])" :key="m"
+                                    <span v-for="m in displayMuscles(currentExercise(se)?.muscles)" :key="m"
                                           style="font-size:0.6rem;color:#555;text-transform:uppercase;letter-spacing:0.8px;">
                                         {{ m }}
                                     </span>
