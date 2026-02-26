@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BodyWeightController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
+use App\Http\Controllers\PushController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SupplementController;
 use App\Http\Controllers\SessionController;
@@ -101,6 +102,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/settings', [SettingsController::class, 'index']);
     Route::post('/settings', [SettingsController::class, 'update']);
+
+    Route::post('/push/rest-timer', [PushController::class, 'restTimer']);
 });
 
 // ─── Auth ──────────────────────────────────────────────────

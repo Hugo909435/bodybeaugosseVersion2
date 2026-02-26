@@ -3,7 +3,10 @@
     "allow": [
       "Bash(find C:/Users/hugob/Desktop/BBG/bodybeaugosse/app -name \"*.php\" | xargs grep -l \"Inertia\\\\|HandleInertia\" 2>/dev/null)",
       "Bash(cd C:/Users/hugob/Desktop/BBG/bodybeaugosse && npm run build 2>&1)",
-      "Bash(cd:*)"
+      "Bash(cd:*)",
+      "Bash(cd C:/Users/hugob/Desktop/BBG/bodybeaugosse && composer require minishlink/web-push 2>&1)",
+      "Bash(cd C:/Users/hugob/Desktop/BBG/bodybeaugosse && php artisan migrate 2>&1)",
+      "Bash(head:*)"
     ]
   }
 }

@@ -91,7 +91,41 @@ function updateTimer() {
     const s = String(diff % 60).padStart(2, '0');
     elapsed.value = `${m}:${s}`;
 }
+// ── Notifications OneSignal ────────────────────────────────────
+function getCsrfToken() {
+    return decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '');
+}
+
+function getOneSignalSubscriptionId() {
+    return new Promise((resolve) => {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push((OneSignal) => {
+            resolve(OneSignal.User.PushSubscription.id ?? null);
+        });
+    });
+}
+
+async function requestPushPermission() {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async (OneSignal) => {
+        await OneSignal.Notifications.requestPermission();
+    });
+}
+
+async function scheduleServerPush(seconds) {
+    try {
+        const subscriptionId = await getOneSignalSubscriptionId();
+        if (!subscriptionId) return;
+        await fetch('/push/rest-timer', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+            body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
+        });
+    } catch (e) { /* ignore */ }
+}
+
 onMounted(() => {
+    requestPushPermission();
     // Restaurer la progression depuis localStorage si disponible
     try {
         const saved = localStorage.getItem(STORAGE_KEY);
@@ -157,6 +191,7 @@ function startRest() {
     restActive.value = true;
     restInterval = setInterval(updateRestTimer, 500);
     try { localStorage.setItem(REST_KEY, String(restEndTime)); } catch (e) {}
+    scheduleServerPush(restDuration.value);
 }
 function dismissRest() {
     clearInterval(restInterval);
