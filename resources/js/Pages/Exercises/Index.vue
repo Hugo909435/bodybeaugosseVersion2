@@ -42,6 +42,29 @@ function toggleMuscle(muscle) {
     else newForm.muscles.splice(idx, 1);
 }
 
+// ── Édition exercice custom ────────────────────────────────────
+const editingExercise = ref(null);
+const editForm = useForm({ name: '', muscles: [], category: 'Push' });
+
+function startEdit(ex) {
+    editingExercise.value = ex;
+    editForm.name     = ex.name;
+    editForm.muscles  = [...ex.muscles];
+    editForm.category = ex.category;
+}
+
+function toggleEditMuscle(muscle) {
+    const idx = editForm.muscles.indexOf(muscle);
+    if (idx === -1) editForm.muscles.push(muscle);
+    else editForm.muscles.splice(idx, 1);
+}
+
+function submitEdit() {
+    editForm.put(`/exercises/${editingExercise.value.id}`, {
+        onSuccess: () => { editingExercise.value = null; },
+    });
+}
+
 const showForm = ref(false);
 const search   = ref('');
 
@@ -174,10 +197,19 @@ function deleteExercise(id) {
                             </span>
                         </div>
                     </div>
-                    <button @click="deleteExercise(ex.id)"
-                            style="background:rgba(232,55,42,0.08);border:1px solid rgba(232,55,42,0.15);color:#E8372A;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                        ✕
-                    </button>
+                    <div style="display:flex;gap:6px;flex-shrink:0;">
+                        <button @click="startEdit(ex)"
+                                style="background:rgba(255,255,255,0.04);border:1px solid #2a2a2a;color:#888;width:36px;height:36px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            </svg>
+                        </button>
+                        <button @click="deleteExercise(ex.id)"
+                                style="background:rgba(232,55,42,0.08);border:1px solid rgba(232,55,42,0.15);color:#E8372A;width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;">
+                            ✕
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -218,6 +250,85 @@ function deleteExercise(id) {
                 style="position:fixed;bottom:74px;right:16px;background:#E8372A;color:#fff;border:none;width:56px;height:56px;border-radius:50%;font-size:1.8rem;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(232,55,42,0.4);z-index:20;line-height:1;">
             +
         </button>
+
+        <!-- ── Modal édition exercice ──────────────────────── -->
+        <Teleport to="body">
+            <div v-if="editingExercise"
+                 style="position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;">
+                <!-- Backdrop -->
+                <div @click="editingExercise = null"
+                     style="position:absolute;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(2px);"></div>
+                <!-- Sheet -->
+                <div style="position:relative;background:#111;border-radius:20px 20px 0 0;padding:20px 16px 32px;max-height:88vh;overflow-y:auto;">
+                    <!-- Handle -->
+                    <div style="width:40px;height:4px;background:#2a2a2a;border-radius:2px;margin:0 auto 18px;"></div>
+
+                    <h2 style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;margin-bottom:16px;color:#F0F0F0;">
+                        Modifier l'exercice
+                    </h2>
+
+                    <form @submit.prevent="submitEdit">
+                        <div style="display:flex;flex-direction:column;gap:14px;">
+
+                            <!-- Nom -->
+                            <div>
+                                <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:6px;">Nom *</label>
+                                <input v-model="editForm.name" required
+                                       style="width:100%;background:#0D0D0D;border:1px solid #2a2a2a;color:#F0F0F0;border-radius:10px;padding:12px 14px;font-size:16px;outline:none;" />
+                                <p v-if="editForm.errors.name" style="color:#E8372A;font-size:0.78rem;margin-top:4px;">{{ editForm.errors.name }}</p>
+                            </div>
+
+                            <!-- Catégorie -->
+                            <div>
+                                <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:6px;">Catégorie</label>
+                                <select v-model="editForm.category"
+                                        style="width:100%;background:#0D0D0D;border:1px solid #2a2a2a;color:#F0F0F0;border-radius:10px;padding:12px 14px;font-size:16px;outline:none;">
+                                    <option v-for="cat in CATEGORIES" :key="cat" :value="cat">{{ cat }}</option>
+                                </select>
+                            </div>
+
+                            <!-- Muscles -->
+                            <div>
+                                <label style="display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#666;margin-bottom:8px;">
+                                    Muscles *
+                                    <span v-if="editForm.muscles.length" style="color:#E8372A;margin-left:6px;">
+                                        {{ editForm.muscles.length }} sélectionné{{ editForm.muscles.length > 1 ? 's' : '' }}
+                                    </span>
+                                </label>
+                                <div style="display:flex;flex-direction:column;gap:10px;">
+                                    <div v-for="(subMuscles, group) in MUSCLE_GROUPS" :key="group">
+                                        <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#444;margin-bottom:5px;">{{ group }}</div>
+                                        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                                            <button v-for="m in subMuscles" :key="m" type="button"
+                                                    @click="toggleEditMuscle(m)"
+                                                    style="padding:5px 11px;border-radius:20px;font-size:0.73rem;cursor:pointer;transition:all 0.15s;border:1.5px solid;"
+                                                    :style="editForm.muscles.includes(m)
+                                                        ? 'background:#E8372A;color:#fff;border-color:#E8372A;font-weight:600;'
+                                                        : 'background:transparent;color:#555;border-color:#2a2a2a;'">
+                                                {{ m }}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p v-if="editForm.errors.muscles" style="color:#E8372A;font-size:0.78rem;margin-top:6px;">{{ editForm.errors.muscles }}</p>
+                            </div>
+
+                            <!-- Boutons -->
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+                                <button type="button" @click="editingExercise = null"
+                                        style="padding:13px;border:1px solid #2a2a2a;border-radius:12px;background:transparent;color:#666;cursor:pointer;font-size:0.85rem;">
+                                    Annuler
+                                </button>
+                                <button type="submit" :disabled="editForm.processing"
+                                        style="padding:13px;border:none;border-radius:12px;background:#E8372A;color:#fff;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:1px;">
+                                    ENREGISTRER
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </Teleport>
 
     </AppLayout>
 </template>

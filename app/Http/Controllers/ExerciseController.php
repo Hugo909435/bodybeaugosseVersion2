@@ -42,6 +42,26 @@ class ExerciseController extends Controller
         return back();
     }
 
+    public function update(Request $request, Exercise $exercise)
+    {
+        abort_if($exercise->is_global || $exercise->user_id !== Auth::id(), 403);
+
+        $request->validate([
+            'name'      => 'required|string|max:100',
+            'muscles'   => 'required|array|min:1',
+            'muscles.*' => 'string|max:50',
+            'category'  => 'required|string|max:50',
+        ]);
+
+        $exercise->update([
+            'name'     => $request->name,
+            'muscles'  => $request->muscles,
+            'category' => $request->category,
+        ]);
+
+        return back();
+    }
+
     public function destroy(Exercise $exercise)
     {
         abort_if($exercise->is_global || $exercise->user_id !== Auth::id(), 403);

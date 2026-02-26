@@ -76,6 +76,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/exercises', [ExerciseController::class, 'index'])->name('exercises.index');
     Route::post('/exercises', [ExerciseController::class, 'store'])->name('exercises.store');
+    Route::put('/exercises/{exercise}', [ExerciseController::class, 'update'])->name('exercises.update');
     Route::delete('/exercises/{exercise}', [ExerciseController::class, 'destroy'])->name('exercises.destroy');
 
     Route::post('/week-plan', [WeekPlanController::class, 'update'])->name('week-plan.update');
