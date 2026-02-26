@@ -110,10 +110,7 @@ async function requestPushPermission() {
     window.OneSignalDeferred.push(async (OneSignal) => {
         try {
             await OneSignal.User.PushSubscription.optIn();
-            console.log('[BBG] optIn OK — id=', OneSignal.User.PushSubscription.id, 'permission=', Notification.permission);
-        } catch (e) {
-            console.error('[BBG] optIn FAIL', e?.message);
-        }
+        } catch (e) { /* ignore — refus utilisateur ou Safari non-PWA */ }
     });
 }
 
@@ -135,16 +132,14 @@ async function scheduleServerPush(seconds) {
     if (localStorage.getItem('bbg_push_enabled') === 'false') return;
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
-        console.log('[BBG] scheduleServerPush — seconds=', seconds, 'subId=', subscriptionId, 'permission=', Notification.permission);
         if (!subscriptionId) return;
         const res = await fetch('/push/rest-timer', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
         });
-        const data = await res.json();
-        console.log('[BBG] push/rest-timer — HTTP', res.status, 'data=', JSON.stringify(data));
         if (!res.ok) return;
+        const data = await res.json();
         pendingPushId.value = data.notification_id ?? null;
     } catch (e) {
         console.error('[BBG] scheduleServerPush FAIL', e?.message);
