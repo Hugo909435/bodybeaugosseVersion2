@@ -186,7 +186,7 @@ function formatDate(dateStr) {
                 <button @click="startSession(todaySession.id)"
                         style="width:100%;border:none;padding:15px;border-radius:14px;font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:3px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;"
                         :style="`background:${todaySession.color};color:#000;box-shadow:0 6px 24px ${todaySession.color}55`">
-                    ▶ DÉMARRER
+                    DÉMARRER
                 </button>
             </div>
 
@@ -260,7 +260,7 @@ function formatDate(dateStr) {
                         <button v-if="activeSession.session_exercises?.length && activeSession.id !== todaySession?.id"
                                 @click="startSession(activeSession.id)"
                                 style="background:#00C97A18;border:1px solid #00C97A44;color:#00C97A;height:34px;padding:0 12px;border-radius:8px;cursor:pointer;font-family:'Bebas Neue',sans-serif;font-size:0.85rem;letter-spacing:1px;white-space:nowrap;">
-                            ▶ Lancer
+                            Lancer
                         </button>
                         <!-- Toggle muscles groupé / détaillé / masqué -->
                         <button @click="cycleMuscleDisplay"
