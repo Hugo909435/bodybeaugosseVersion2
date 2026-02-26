@@ -112,15 +112,32 @@ async function requestPushPermission() {
     });
 }
 
+const pendingPushId = ref(null);
+
+async function cancelServerPush() {
+    if (!pendingPushId.value) return;
+    try {
+        await fetch('/push/cancel', {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
+            body:    JSON.stringify({ notification_id: pendingPushId.value }),
+        });
+    } catch (e) { /* ignore */ }
+    pendingPushId.value = null;
+}
+
 async function scheduleServerPush(seconds) {
+    if (localStorage.getItem('bbg_push_enabled') === 'false') return;
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
         if (!subscriptionId) return;
-        await fetch('/push/rest-timer', {
+        const res  = await fetch('/push/rest-timer', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
         });
+        const data = await res.json();
+        pendingPushId.value = data.notification_id ?? null;
     } catch (e) { /* ignore */ }
 }
 
@@ -185,6 +202,7 @@ function updateRestTimer() {
 }
 
 function startRest() {
+    cancelServerPush();
     clearInterval(restInterval);
     restEndTime = Date.now() + restDuration.value * 1000;
     restRemaining.value = restDuration.value;
@@ -194,6 +212,7 @@ function startRest() {
     scheduleServerPush(restDuration.value);
 }
 function dismissRest() {
+    cancelServerPush();
     clearInterval(restInterval);
     restActive.value = false;
     restRemaining.value = 0;

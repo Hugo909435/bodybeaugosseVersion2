@@ -15,16 +15,30 @@ class PushController extends Controller
             'subscription_id' => 'required|string',
         ]);
 
-        Http::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => 'Key ' . config('services.onesignal.api_key'),
             'Content-Type'  => 'application/json',
         ])->post('https://onesignal.com/api/v1/notifications', [
-            'app_id'                  => config('services.onesignal.app_id'),
-            'include_subscription_ids'=> [$request->subscription_id],
-            'headings'                => ['en' => "C'est reparti ! 💪"],
-            'contents'                => ['en' => "La récupération est terminée — prêt pour la prochaine série ?"],
-            'send_after'              => now()->addSeconds($request->seconds)->format('Y-m-d H:i:s \G\M\T+0000'),
+            'app_id'                   => config('services.onesignal.app_id'),
+            'include_subscription_ids' => [$request->subscription_id],
+            'headings'                 => ['en' => 'On y retourne body beau gosse ! 🔥'],
+            'contents'                 => ['en' => 'La récupération est terminée — en position !'],
+            'send_after'               => now()->addSeconds($request->seconds)->format('Y-m-d H:i:s \G\M\T+0000'),
         ]);
+
+        return response()->json([
+            'ok'              => true,
+            'notification_id' => $response->json()['id'] ?? null,
+        ]);
+    }
+
+    public function cancelTimer(Request $request): JsonResponse
+    {
+        $request->validate(['notification_id' => 'required|string']);
+
+        Http::withHeaders([
+            'Authorization' => 'Key ' . config('services.onesignal.api_key'),
+        ])->delete('https://onesignal.com/api/v1/notifications/' . $request->notification_id . '?app_id=' . config('services.onesignal.app_id'));
 
         return response()->json(['ok' => true]);
     }

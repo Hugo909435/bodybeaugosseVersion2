@@ -104,6 +104,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/settings', [SettingsController::class, 'update']);
 
     Route::post('/push/rest-timer', [PushController::class, 'restTimer']);
+    Route::post('/push/cancel',    [PushController::class, 'cancelTimer']);
 });
 
 // ─── Auth ──────────────────────────────────────────────────
