@@ -127,13 +127,18 @@ async function cancelServerPush() {
 }
 
 async function scheduleServerPush(seconds) {
-    if (localStorage.getItem('bbg_push_enabled') === 'false') return;
+    alert('BBG debug: scheduleServerPush appelé, seconds=' + seconds);
+    if (localStorage.getItem('bbg_push_enabled') === 'false') {
+        alert('BBG debug: push désactivé dans localStorage');
+        return;
+    }
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
         if (!subscriptionId) {
-            console.warn('BBG: no OneSignal subscription ID');
+            alert('BBG debug: subscriptionId est NULL');
             return;
         }
+        alert('BBG debug: subscriptionId=' + subscriptionId.slice(0, 20) + '...');
         const res  = await fetch('/push/rest-timer', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
