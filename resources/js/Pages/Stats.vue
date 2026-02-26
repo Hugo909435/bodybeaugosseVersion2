@@ -160,6 +160,37 @@ const pieSegments = computed(() => {
     });
 });
 
+// ── Muscles négligés (mode Détaillé) ──────────────────────────
+const ALL_SUBMUSCLES = Object.values(MUSCLE_GROUPS).flat();
+
+// Reverse map: sous-muscle → groupe parent
+const MUSCLE_PARENT = {};
+for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+    for (const m of muscles) MUSCLE_PARENT[m] = group;
+}
+
+const neglectedMuscles = computed(() => {
+    if (muscleViewMode.value !== 'detail') return null;
+    const raw    = props.muscleDistribution ?? [];
+    const worked = new Set(raw.map(d => d.muscle));
+    const unworked = ALL_SUBMUSCLES.filter(m => !worked.has(m));
+
+    if (unworked.length > 0) {
+        // Grouper par parent
+        const byGroup = {};
+        for (const m of unworked) {
+            const g = MUSCLE_PARENT[m];
+            if (!byGroup[g]) byGroup[g] = [];
+            byGroup[g].push(m);
+        }
+        return { type: 'none', byGroup };
+    }
+
+    // Tous travaillés → 5 moins travaillés
+    const sorted = [...raw].sort((a, b) => a.volume - b.volume).slice(0, 5);
+    return { type: 'least', muscles: sorted };
+});
+
 // ── Comparaison ───────────────────────────────────────────────
 const compareId = ref(props.comparisonData?.[0]?.exercise_id ?? null);
 const compareEx = computed(() => (props.comparisonData ?? []).find(d => d.exercise_id === compareId.value));
@@ -308,6 +339,47 @@ function pctDelta() {
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <!-- ── Muscles non / peu travaillés (mode Détaillé) ── -->
+                <div v-if="neglectedMuscles && pieSegments.length"
+                     style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;">
+
+                    <!-- Cas 1 : muscles non travaillés -->
+                    <template v-if="neglectedMuscles.type === 'none'">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                            <div style="width:8px;height:8px;border-radius:50%;background:#E8372A;flex-shrink:0;"></div>
+                            <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles non travaillés</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:12px;">
+                            <div v-for="(muscles, group) in neglectedMuscles.byGroup" :key="group">
+                                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#333;margin-bottom:6px;">{{ group }}</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                                    <span v-for="m in muscles" :key="m"
+                                          style="font-size:0.72rem;padding:4px 10px;border-radius:20px;background:#1a1a1a;color:#444;border:1px solid #222;">
+                                        {{ m }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Cas 2 : tous travaillés, afficher les 5 moins travaillés -->
+                    <template v-else-if="neglectedMuscles.type === 'least'">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                            <div style="width:8px;height:8px;border-radius:50%;background:#FF8C00;flex-shrink:0;"></div>
+                            <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles les moins travaillés</span>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:8px;">
+                            <div v-for="(d, i) in neglectedMuscles.muscles" :key="d.muscle"
+                                 style="display:flex;align-items:center;gap:10px;">
+                                <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;color:#2a2a2a;min-width:16px;">{{ i + 1 }}</span>
+                                <span style="font-size:0.8rem;flex:1;color:#555;">{{ d.muscle }}</span>
+                                <span style="font-size:0.72rem;color:#333;">{{ d.percentage }}%</span>
+                            </div>
+                        </div>
+                    </template>
+
                 </div>
 
             </div>
