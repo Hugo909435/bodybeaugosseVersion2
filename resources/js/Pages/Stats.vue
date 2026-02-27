@@ -318,18 +318,74 @@ function groupVolumes(distribution) {
     return gv;
 }
 
-// Body map muscles NON travaillés → intensité inversée par groupe
-// groupe jamais fait → 5 (orange foncé), peu travaillé → 1-4, très travaillé → pas affiché
+// Body map muscles NON travaillés → inverse direct de la vue "travaillés"
+// 10 = très négligé, 1 = très travaillé
+const groupWorkedIntensity = computed(() => {
+    const data = props.muscleDistribution ?? [];
+    if (!data.length) return {};
+
+    const groupPct = {};
+    for (const d of data) {
+        if (!d.muscle || !d.percentage) continue;
+        const subs = expandToSubmuscles(d.muscle);
+        if (!subs.length) continue;
+        const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
+        groupPct[group] = Math.max(groupPct[group] ?? 0, d.percentage);
+    }
+
+    const maxPct = Math.max(...Object.values(groupPct), 0);
+    function pctToIntensity(pct) {
+        if (!pct || maxPct <= 0) return 0;
+        return Math.max(1, Math.min(10, Math.ceil((pct / maxPct) * 10)));
+    }
+
+    const result = {};
+    for (const [group, pct] of Object.entries(groupPct)) {
+        const intensity = pctToIntensity(pct);
+        if (intensity <= 0) continue;
+        result[group] = intensity;
+    }
+    return result;
+});
+
+const GROUP_ZONE = {
+    'Pectoraux': 'upper',
+    'Épaules': 'upper',
+    'Triceps': 'upper',
+    'Biceps': 'upper',
+    'Avant-bras': 'upper',
+    'Grand dorsal': 'upper',
+    'Trapèze': 'upper',
+    'Rhomboïdes': 'upper',
+    'Érecteurs spinaux': 'upper',
+    'Abdominaux': 'core',
+    'Core': 'core',
+    'Quadriceps': 'lower',
+    'Ischio-jambiers': 'lower',
+    'Fessiers': 'lower',
+    'Adducteurs': 'lower',
+    'Abducteurs': 'lower',
+    'Mollets': 'lower',
+};
+
+const zoneWorkedIntensity = computed(() => {
+    const zones = {};
+    for (const group of Object.keys(MUSCLE_GROUPS)) {
+        const zone = GROUP_ZONE[group] ?? 'other';
+        const value = groupWorkedIntensity.value[group] ?? 0;
+        zones[zone] = Math.max(zones[zone] ?? 0, value);
+    }
+    return zones;
+});
+
+// Seuls les groupes avec volume = 0 s'affichent en orange
+// → impossible d'avoir une contradiction avec la vue "travaillés"
 const unworkedBodyMapMuscles = computed(() => {
-    const gv     = groupVolumes(props.muscleDistribution);
-    const maxVol = Math.max(...Object.values(gv), 0);
+    const gv = groupVolumes(props.muscleDistribution);
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const vol            = gv[group] ?? 0;
-        const neglectedRatio = maxVol > 0 ? 1 - (vol / maxVol) : 1;
-        const intensity      = Math.ceil(neglectedRatio * 5);
-        if (intensity <= 0) continue; // groupe le plus travaillé → masqué
-        for (const m of muscles) result[m] = intensity;
+        if (gv[group]) continue; // travaillé → masqué
+        for (const m of muscles) result[m] = 5;
     }
     return result;
 });
@@ -350,19 +406,17 @@ const bodyMapMuscles = computed(() => {
     }
 
     // Seuils basés sur le % réel d'un sous-muscle (après déduplication)
-    // 30%+→5  15%+→4  7%+→3  3%+→2  >0%→1
+    // 10 niveaux: 1 (faible) -> 10 (très fort)
+    const maxPct = Math.max(...Object.values(groupPct), 0);
     function pctToIntensity(pct) {
-        if (pct >= 30) return 5;
-        if (pct >= 15) return 4;
-        if (pct >=  7) return 3;
-        if (pct >=  3) return 2;
-        return 1;
+        if (!pct || maxPct <= 0) return 0;
+        return Math.max(1, Math.min(10, Math.ceil((pct / maxPct) * 10)));
     }
 
     const result = {};
     for (const [group, pct] of Object.entries(groupPct)) {
-        if (!pct) continue;
         const intensity = pctToIntensity(pct);
+        if (intensity <= 0) continue;
         for (const m of MUSCLE_GROUPS[group] ?? []) result[m] = intensity;
     }
     return result;
@@ -552,7 +606,7 @@ function pctDelta() {
                             Tous les muscles ont été travaillés 💪
                         </div>
                         <BodyMap v-else :muscleIntensity="unworkedBodyMapMuscles"
-                                 :highlightedColors="['#FFE5CC','#FFC080','#FF8C00','#CC6600','#993300']" />
+                                 :highlightedColors="['#FFF2E6','#FFE5CC','#FFD9B3','#FFCC99','#FFC080','#FFB366','#FFA64D','#FF8C00','#CC6600','#993300']" />
                     </div>
 
                     <!-- Liste groupée -->
