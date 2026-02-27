@@ -195,18 +195,26 @@ const MUSCLE_CATEGORIES = {
     'Core':     ['Abdominaux', 'Core'],
 };
 
-const muscleFilter = ref(null); // null = tout
+const muscleFilter = ref(new Set()); // Set vide = tout, sinon catégories actives
+
+function toggleMuscleFilter(cat) {
+    const next = new Set(muscleFilter.value);
+    if (next.has(cat)) next.delete(cat);
+    else               next.add(cat);
+    muscleFilter.value = next;
+}
 
 // Noms de groupes MUSCLE_GROUPS actifs selon le filtre
 const filteredGroupNames = computed(() => {
-    if (!muscleFilter.value) return new Set(Object.keys(MUSCLE_GROUPS));
-    return new Set(MUSCLE_CATEGORIES[muscleFilter.value] ?? []);
+    if (!muscleFilter.value.size) return new Set(Object.keys(MUSCLE_GROUPS));
+    const groups = [...muscleFilter.value].flatMap(cat => MUSCLE_CATEGORIES[cat] ?? []);
+    return new Set(groups);
 });
 
 // Sous-muscles actifs selon le filtre
 const filteredSubMuscles = computed(() => {
-    if (!muscleFilter.value) return ALL_SUBMUSCLES_SET;
-    const subs = (MUSCLE_CATEGORIES[muscleFilter.value] ?? []).flatMap(g => MUSCLE_GROUPS[g] ?? []);
+    if (!muscleFilter.value.size) return ALL_SUBMUSCLES_SET;
+    const subs = [...filteredGroupNames.value].flatMap(g => MUSCLE_GROUPS[g] ?? []);
     return new Set(subs);
 });
 
@@ -627,19 +635,19 @@ function pctDelta() {
                     </button>
                 </div>
 
-                <!-- Filtre par groupe musculaire -->
+                <!-- Filtre par groupe musculaire (multi-sélection) -->
                 <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
-                    <button @click="muscleFilter = null"
+                    <button @click="muscleFilter = new Set()"
                             style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
-                            :style="muscleFilter === null
+                            :style="!muscleFilter.size
                                 ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
                                 : 'background:transparent;border-color:#222;color:#555;'">
                         Tout
                     </button>
                     <button v-for="cat in Object.keys(MUSCLE_CATEGORIES)" :key="cat"
-                            @click="muscleFilter = cat"
+                            @click="toggleMuscleFilter(cat)"
                             style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
-                            :style="muscleFilter === cat
+                            :style="muscleFilter.has(cat)
                                 ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
                                 : 'background:transparent;border-color:#222;color:#555;'">
                         {{ cat }}
