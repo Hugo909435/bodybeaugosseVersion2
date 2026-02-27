@@ -189,7 +189,8 @@ const muscleViewMode = ref('group'); // 'group' | 'detail' | 'neglected'
 const MUSCLE_CATEGORIES = {
     'Poitrine': ['Pectoraux'],
     'Épaules':  ['Épaules'],
-    'Bras':     ['Triceps', 'Biceps', 'Avant-bras'],
+    'Biceps':   ['Biceps', 'Avant-bras'],
+    'Triceps':  ['Triceps'],
     'Dos':      ['Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux'],
     'Jambes':   ['Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets'],
     'Core':     ['Abdominaux', 'Core'],
