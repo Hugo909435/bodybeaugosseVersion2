@@ -340,38 +340,31 @@ function groupVolumes(distribution) {
     return gv;
 }
 
-// ── Body map travaillés : intensité par sous-muscle avec ratio de complétion ──
-// - Intensité brute = % du sous-muscle le plus travaillé du groupe / % max global × 5
-// - Modulée par le ratio de complétion : 2/3 sous-muscles travaillés → ×0.67
+// ── Body map travaillés : intensité = volume relatif par groupe ──
+// Pas de "completionRatio" — l'intensité reflète uniquement COMBIEN tu as travaillé ce groupe
+// (pas combien de sous-muscles tu as couverts). Règle : si tu as touché la zone → elle s'allume.
+// Le détail sous-musculaire est disponible dans le donut "Détaillé".
 const bodyMapMuscles = computed(() => {
     const data = props.muscleDistribution ?? [];
     if (!data.length) return {};
 
-    // % par sous-muscle (MAX pour éviter l'inflation multi-entrées)
-    const subPct = {};
-    for (const d of data) {
-        if (!d.muscle || !d.percentage) continue;
-        const subs = ALL_SUBMUSCLES_SET.has(d.muscle)
-            ? [d.muscle]
-            : expandToSubmuscles(d.muscle);
-        for (const m of subs) subPct[m] = Math.max(subPct[m] ?? 0, d.percentage);
-    }
-    if (!Object.keys(subPct).length) return {};
+    const gv     = groupVolumes(data);
+    const maxVol = Math.max(...Object.values(gv), 0);
+    if (!maxVol) return {};
 
-    const maxPct = Math.max(...Object.values(subPct));
-    if (!maxPct) return {};
+    const worked = workedSubmusclesSet(data);
 
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const workedInGroup = muscles.filter(m => subPct[m]);
-        if (!workedInGroup.length) continue;
+        const vol = gv[group];
+        if (!vol) continue;
 
-        const completionRatio = workedInGroup.length / muscles.length;
-        const groupMaxPct     = Math.max(...workedInGroup.map(m => subPct[m]));
-        const rawIntensity    = Math.max(1, Math.ceil((groupMaxPct / maxPct) * 5));
-        const intensity       = Math.max(1, Math.round(rawIntensity * completionRatio));
-
-        for (const m of workedInGroup) result[m] = intensity;
+        const intensity = Math.max(1, Math.ceil((vol / maxVol) * 5));
+        // N'allume que les sous-muscles réellement travaillés (gère les groupes cross-zone
+        // comme "Avant-bras" dont Brachial → zone BICEPS et fléchisseurs → zone FOREARM)
+        for (const m of muscles) {
+            if (worked.has(m)) result[m] = intensity;
+        }
     }
     return result;
 });
@@ -423,9 +416,10 @@ const SUBMUSCLE_ZONES = {
     'Soléaire':                      ['soleus'],
 };
 
-// ── Body map Non travaillés : intensité proportionnelle aux sous-muscles non travaillés ──
-// Un sous-muscle non travaillé est masqué si toutes ses zones visuelles
-// sont déjà couvertes par un sous-muscle travaillé (évite la contradiction worked/unworked).
+// ── Body map Non travaillés ──
+// Règle claire : une zone SVG s'affiche ici UNIQUEMENT si aucun sous-muscle du groupe n'a
+// été travaillé ET si sa zone visuelle n'est pas déjà couverte par un autre groupe travaillé.
+// → Les deux SVGs sont mutuellement exclusifs : une zone ne peut pas être dans les deux.
 const unworkedBodyMapMuscles = computed(() => {
     const worked = workedSubmusclesSet(props.muscleDistribution);
 
@@ -435,18 +429,19 @@ const unworkedBodyMapMuscles = computed(() => {
         for (const z of SUBMUSCLE_ZONES[m] ?? []) workedZones.add(z);
     }
 
-    // Un sous-muscle est masqué si toutes ses zones visuelles sont déjà couvertes
-    function isVisuallyMasked(muscleName) {
-        const zones = SUBMUSCLE_ZONES[muscleName] ?? [];
-        return zones.length > 0 && zones.every(z => workedZones.has(z));
-    }
-
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const unworkedInGroup = muscles.filter(m => !worked.has(m) && !isVisuallyMasked(m));
-        if (!unworkedInGroup.length) continue;
-        const intensity = Math.max(1, Math.ceil((unworkedInGroup.length / muscles.length) * 5));
-        for (const m of unworkedInGroup) result[m] = intensity;
+        // Si le groupe a le moindre sous-muscle travaillé → exclu (sa zone est dans "travaillés")
+        if (muscles.some(m => worked.has(m))) continue;
+
+        // Sous-muscles dont la zone n'est pas déjà couverte par un autre groupe travaillé
+        const visible = muscles.filter(m => {
+            const zones = SUBMUSCLE_ZONES[m] ?? [];
+            return zones.length === 0 || zones.some(z => !workedZones.has(z));
+        });
+        if (!visible.length) continue;
+
+        for (const m of visible) result[m] = 5; // intensité max : groupe totalement négligé
     }
     return result;
 });
