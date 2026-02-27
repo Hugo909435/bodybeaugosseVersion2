@@ -407,33 +407,28 @@ function groupVolumes(distribution) {
 // (pas combien de sous-muscles tu as couverts). Règle : si tu as touché la zone → elle s'allume.
 // Le détail sous-musculaire est disponible dans le donut "Détaillé".
 const bodyMapMuscles = computed(() => {
-    const data = props.muscleDistribution ?? [];
+    // Utilise directement groupedPieData (même agrégation SUM + même filtre que le donut)
+    // → garantit que deux muscles à X% dans le donut ont la même intensité dans le SVG.
+    const data = groupedPieData.value;
     if (!data.length) return {};
 
-    const gv      = groupVolumes(data);
-    const volumes = Object.values(gv).filter(v => v > 0);
-    if (!volumes.length) return {};
+    const volumes = data.map(d => d.volume);
+    const maxVol  = Math.max(...volumes);
+    const minVol  = Math.min(...volumes);
+    const range   = maxVol - minVol;
 
-    const maxVol = Math.max(...volumes);
-    const minVol = Math.min(...volumes);
-    const range  = maxVol - minVol;
-
-    // Normalisation min-max : le groupe le plus travaillé = 5, le moins travaillé = 1.
-    // Évite que Math.ceil arrondisse tout vers le haut quand les volumes sont proches.
+    // Normalisation min-max : groupe le plus travaillé = 5, le moins travaillé = 1.
     function toIntensity(vol) {
-        if (range === 0) return 5; // un seul groupe ou tous égaux → max
+        if (range === 0) return 5;
         return Math.max(1, Math.min(5, Math.ceil(((vol - minVol) / range) * 5)));
     }
 
-    const worked = workedSubmusclesSet(data);
+    const worked = workedSubmusclesSet(props.muscleDistribution ?? []);
 
     const result = {};
-    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        if (!filteredGroupNames.value.has(group)) continue;
-        const vol = gv[group];
-        if (!vol) continue;
-
-        const intensity = toIntensity(vol);
+    for (const { muscle: group, volume } of data) {
+        const muscles   = MUSCLE_GROUPS[group] ?? [];
+        const intensity = toIntensity(volume);
         for (const m of muscles) {
             if (worked.has(m)) result[m] = intensity;
         }
