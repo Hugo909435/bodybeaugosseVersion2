@@ -198,9 +198,27 @@ for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
     for (const m of muscles) MUSCLE_PARENT[m] = group;
 }
 
+// Étend un nom de muscle DB (groupé ou anatomique) vers ses sous-muscles anatomiques
+function expandToSubmuscles(muscleName) {
+    if (ALL_SUBMUSCLES_SET.has(muscleName)) return [muscleName];
+    if (MUSCLE_GROUPS[muscleName])          return MUSCLE_GROUPS[muscleName];
+    const group = DB_TO_GROUP[muscleName];
+    if (group && MUSCLE_GROUPS[group])      return MUSCLE_GROUPS[group];
+    return [];
+}
+
+// Ensemble de tous les sous-muscles effectivement travaillés (noms groupés expandés)
+function workedSubmusclesSet(distribution) {
+    const worked = new Set();
+    for (const d of distribution ?? []) {
+        for (const m of expandToSubmuscles(d.muscle)) worked.add(m);
+    }
+    return worked;
+}
+
 const neglectedMuscles = computed(() => {
-    const raw    = props.muscleDistribution ?? [];
-    const worked = new Set(raw.filter(d => ALL_SUBMUSCLES_SET.has(d.muscle)).map(d => d.muscle));
+    const raw      = props.muscleDistribution ?? [];
+    const worked   = workedSubmusclesSet(raw);
     const unworked = ALL_SUBMUSCLES.filter(m => !worked.has(m));
 
     if (unworked.length > 0) {
@@ -220,7 +238,7 @@ const neglectedMuscles = computed(() => {
 
 // Body map muscles NON travaillés → intensité proportionnelle aux sous-muscles non travaillés du groupe
 const unworkedBodyMapMuscles = computed(() => {
-    const worked = new Set((props.muscleDistribution ?? []).filter(d => ALL_SUBMUSCLES_SET.has(d.muscle)).map(d => d.muscle));
+    const worked = workedSubmusclesSet(props.muscleDistribution);
     const result = {};
     for (const [, muscles] of Object.entries(MUSCLE_GROUPS)) {
         const total = muscles.length;
@@ -238,12 +256,19 @@ const unworkedBodyMapMuscles = computed(() => {
 const bodyMapMuscles = computed(() => {
     const data = props.muscleDistribution ?? [];
     if (!data.length) return {};
-    const maxPct = Math.max(...data.map(d => d.percentage));
-    if (!maxPct) return {};
-    const result = {};
+    const subVol = {};
     for (const d of data) {
-        if (d.muscle && d.percentage > 0 && ALL_SUBMUSCLES_SET.has(d.muscle))
-            result[d.muscle] = Math.max(1, Math.ceil((d.percentage / maxPct) * 5));
+        if (!d.muscle || !d.volume) continue;
+        const subs = expandToSubmuscles(d.muscle);
+        if (!subs.length) continue;
+        const share = d.volume / subs.length;
+        for (const m of subs) subVol[m] = (subVol[m] ?? 0) + share;
+    }
+    const maxVol = Math.max(...Object.values(subVol), 0);
+    if (!maxVol) return {};
+    const result = {};
+    for (const [m, vol] of Object.entries(subVol)) {
+        result[m] = Math.max(1, Math.ceil((vol / maxVol) * 5));
     }
     return result;
 });
