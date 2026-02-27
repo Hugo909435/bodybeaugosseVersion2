@@ -318,106 +318,52 @@ function groupVolumes(distribution) {
     return gv;
 }
 
-// Body map muscles NON travaillés → inverse direct de la vue "travaillés"
-// 10 = très négligé, 1 = très travaillé
-const groupWorkedIntensity = computed(() => {
-    const data = props.muscleDistribution ?? [];
-    if (!data.length) return {};
-
-    const groupPct = {};
-    for (const d of data) {
-        if (!d.muscle || !d.percentage) continue;
-        const subs = expandToSubmuscles(d.muscle);
-        if (!subs.length) continue;
-        const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
-        groupPct[group] = Math.max(groupPct[group] ?? 0, d.percentage);
-    }
-
-    const maxPct = Math.max(...Object.values(groupPct), 0);
-    function pctToIntensity(pct) {
-        if (!pct || maxPct <= 0) return 0;
-        return Math.max(1, Math.min(10, Math.ceil((pct / maxPct) * 10)));
-    }
-
-    const result = {};
-    for (const [group, pct] of Object.entries(groupPct)) {
-        const intensity = pctToIntensity(pct);
-        if (intensity <= 0) continue;
-        result[group] = intensity;
-    }
-    return result;
-});
-
-const GROUP_ZONE = {
-    'Pectoraux': 'upper',
-    'Épaules': 'upper',
-    'Triceps': 'upper',
-    'Biceps': 'upper',
-    'Avant-bras': 'upper',
-    'Grand dorsal': 'upper',
-    'Trapèze': 'upper',
-    'Rhomboïdes': 'upper',
-    'Érecteurs spinaux': 'upper',
-    'Abdominaux': 'core',
-    'Core': 'core',
-    'Quadriceps': 'lower',
-    'Ischio-jambiers': 'lower',
-    'Fessiers': 'lower',
-    'Adducteurs': 'lower',
-    'Abducteurs': 'lower',
-    'Mollets': 'lower',
-};
-
-const zoneWorkedIntensity = computed(() => {
-    const zones = {};
-    for (const group of Object.keys(MUSCLE_GROUPS)) {
-        const zone = GROUP_ZONE[group] ?? 'other';
-        const value = groupWorkedIntensity.value[group] ?? 0;
-        zones[zone] = Math.max(zones[zone] ?? 0, value);
-    }
-    return zones;
-});
-
-// Seuls les groupes avec volume = 0 s'affichent en orange
-// → impossible d'avoir une contradiction avec la vue "travaillés"
-const unworkedBodyMapMuscles = computed(() => {
-    const gv = groupVolumes(props.muscleDistribution);
-    const result = {};
-    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        if (gv[group]) continue; // travaillé → masqué
-        for (const m of muscles) result[m] = 5;
-    }
-    return result;
-});
-
-// ── Body map stats : intensité basée sur le % du volume total ──
+// ── Body map travaillés : intensité par sous-muscle avec ratio de complétion ──
+// - Intensité brute = % du sous-muscle le plus travaillé du groupe / % max global × 5
+// - Modulée par le ratio de complétion : 2/3 sous-muscles travaillés → ×0.67
 const bodyMapMuscles = computed(() => {
     const data = props.muscleDistribution ?? [];
     if (!data.length) return {};
 
-    // MAX du % par groupe pour éviter l'inflation des groupes à plusieurs sous-muscles
-    const groupPct = {};
+    // % par sous-muscle (MAX pour éviter l'inflation multi-entrées)
+    const subPct = {};
     for (const d of data) {
         if (!d.muscle || !d.percentage) continue;
-        const subs = expandToSubmuscles(d.muscle);
-        if (!subs.length) continue;
-        const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
-        groupPct[group] = Math.max(groupPct[group] ?? 0, d.percentage);
+        const subs = ALL_SUBMUSCLES_SET.has(d.muscle)
+            ? [d.muscle]
+            : expandToSubmuscles(d.muscle);
+        for (const m of subs) subPct[m] = Math.max(subPct[m] ?? 0, d.percentage);
     }
+    if (!Object.keys(subPct).length) return {};
 
-    // Seuils basés sur le % réel d'un sous-muscle (après déduplication)
-    // 10 niveaux: 1 (faible) -> 10 (très fort)
-    const maxPct = Math.max(...Object.values(groupPct), 0);
-    function pctToIntensity(pct) {
-        if (!pct || maxPct <= 0) return 0;
-        return Math.max(1, Math.min(10, Math.ceil((pct / maxPct) * 10)));
-    }
+    const maxPct = Math.max(...Object.values(subPct));
+    if (!maxPct) return {};
 
     const result = {};
-    for (const [group, pct] of Object.entries(groupPct)) {
-        const intensity = pctToIntensity(pct);
-        if (intensity <= 0) continue;
-        for (const m of MUSCLE_GROUPS[group] ?? []) result[m] = intensity;
+    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        const workedInGroup = muscles.filter(m => subPct[m]);
+        if (!workedInGroup.length) continue;
+
+        const completionRatio = workedInGroup.length / muscles.length;
+        const groupMaxPct     = Math.max(...workedInGroup.map(m => subPct[m]));
+        const rawIntensity    = Math.max(1, Math.ceil((groupMaxPct / maxPct) * 5));
+        const intensity       = Math.max(1, Math.round(rawIntensity * completionRatio));
+
+        for (const m of workedInGroup) result[m] = intensity;
+    }
+    return result;
+});
+
+// ── Body map Non travaillés : intensité proportionnelle aux sous-muscles non travaillés ──
+// 0/3 non travaillés → intensité 5, 1/3 → 4, 2/3 → 2, 3/3 → masqué
+const unworkedBodyMapMuscles = computed(() => {
+    const worked = workedSubmusclesSet(props.muscleDistribution);
+    const result = {};
+    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        const unworkedInGroup = muscles.filter(m => !worked.has(m));
+        if (!unworkedInGroup.length) continue;
+        const intensity = Math.max(1, Math.ceil((unworkedInGroup.length / muscles.length) * 5));
+        for (const m of unworkedInGroup) result[m] = intensity;
     }
     return result;
 });
