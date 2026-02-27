@@ -376,13 +376,74 @@ const bodyMapMuscles = computed(() => {
     return result;
 });
 
+// Miroir du MUSCLE_MAP de BodyMap.vue — zones visuelles par sous-muscle anatomique.
+// Permet de détecter les collisions : ex. Grand dorsal ET Rhomboïdes → même zone UPPER_BACK.
+// Sans ce filtre, un muscle travaillé et un non travaillé peuvent allumer la même zone dans les deux SVGs.
+const SUBMUSCLE_ZONES = {
+    'Pectoraux (chef claviculaire)': ['chest'],
+    'Pectoraux (chef sternal)':      ['chest'],
+    'Pectoraux (chef costal)':       ['chest'],
+    'Deltoïde antérieur':            ['front_deltoids'],
+    'Deltoïde médian':               ['front_deltoids', 'back_deltoids'],
+    'Deltoïde postérieur':           ['back_deltoids'],
+    'Triceps (chef long)':           ['triceps'],
+    'Triceps (chef latéral)':        ['triceps'],
+    'Triceps (chef médial)':         ['triceps'],
+    'Biceps (chef long)':            ['biceps'],
+    'Biceps (chef court)':           ['biceps'],
+    'Avant-bras (fléchisseurs)':     ['forearm'],
+    'Avant-bras (extenseurs)':       ['forearm'],
+    'Brachial':                      ['biceps'],       // ← collision avec Biceps
+    'Grand dorsal':                  ['upper_back'],
+    'Trapèze (supérieur)':           ['trapezius'],
+    'Trapèze (moyen)':               ['trapezius'],
+    'Trapèze (inférieur)':           ['trapezius'],
+    'Rhomboïdes':                    ['upper_back'],   // ← collision avec Grand dorsal
+    'Érecteurs spinaux':             ['lower_back'],
+    'Abdominaux (droit)':            ['abs'],
+    'Obliques (internes)':           ['obliques'],
+    'Obliques (externes)':           ['obliques'],
+    'Transverse':                    ['abs'],
+    'Core (stabilisateurs)':         ['abs', 'obliques'], // ← collision avec Abdominaux + Obliques
+    'Quadriceps (droit fémoral)':    ['quadriceps'],
+    'Quadriceps (vaste latéral)':    ['quadriceps'],
+    'Quadriceps (vaste médial)':     ['quadriceps'],
+    'Ischio-jambiers (biceps fémoral)':  ['hamstring'],
+    'Ischio-jambiers (semi-tendineux)':  ['hamstring'],
+    'Ischio-jambiers (semi-membraneux)': ['hamstring'],
+    'Grand fessier':                 ['gluteal'],
+    'Moyen fessier':                 ['gluteal'],
+    'Petit fessier':                 ['gluteal'],
+    'Adducteurs (long)':             ['abductor'],
+    'Adducteurs (court)':            ['abductor'],
+    'Gracile':                       ['abductor'],
+    'Abducteurs':                    ['abductors'],
+    'Gastrocnémien (chef médial)':   ['calves'],
+    'Gastrocnémien (chef latéral)':  ['calves'],
+    'Soléaire':                      ['soleus'],
+};
+
 // ── Body map Non travaillés : intensité proportionnelle aux sous-muscles non travaillés ──
-// 0/3 non travaillés → intensité 5, 1/3 → 4, 2/3 → 2, 3/3 → masqué
+// Un sous-muscle non travaillé est masqué si toutes ses zones visuelles
+// sont déjà couvertes par un sous-muscle travaillé (évite la contradiction worked/unworked).
 const unworkedBodyMapMuscles = computed(() => {
     const worked = workedSubmusclesSet(props.muscleDistribution);
+
+    // Zones visuelles déjà couvertes par les sous-muscles travaillés
+    const workedZones = new Set();
+    for (const m of worked) {
+        for (const z of SUBMUSCLE_ZONES[m] ?? []) workedZones.add(z);
+    }
+
+    // Un sous-muscle est masqué si toutes ses zones visuelles sont déjà couvertes
+    function isVisuallyMasked(muscleName) {
+        const zones = SUBMUSCLE_ZONES[muscleName] ?? [];
+        return zones.length > 0 && zones.every(z => workedZones.has(z));
+    }
+
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const unworkedInGroup = muscles.filter(m => !worked.has(m));
+        const unworkedInGroup = muscles.filter(m => !worked.has(m) && !isVisuallyMasked(m));
         if (!unworkedInGroup.length) continue;
         const intensity = Math.max(1, Math.ceil((unworkedInGroup.length / muscles.length) * 5));
         for (const m of unworkedInGroup) result[m] = intensity;
