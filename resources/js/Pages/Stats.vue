@@ -241,10 +241,32 @@ function arcDonut(cx, cy, ro, ri, a1, a2) {
         `A${ri} ${ri} 0 ${lg} 0 ${si.x.toFixed(2)} ${si.y.toFixed(2)} Z`,
     ].join(' ');
 }
+// Distribution expandée : anciens noms groupés → sous-muscles anatomiques (pour vue Détaillée)
+const expandedDistribution = computed(() => {
+    const acc = {};
+    for (const d of props.muscleDistribution ?? []) {
+        if (!d.muscle || !d.volume) continue;
+        const subs = ALL_SUBMUSCLES_SET.has(d.muscle)
+            ? [d.muscle]
+            : expandToSubmuscles(d.muscle);
+        if (!subs.length) continue;
+        const share = d.volume / subs.length;
+        for (const m of subs) acc[m] = (acc[m] ?? 0) + share;
+    }
+    const total = Object.values(acc).reduce((s, v) => s + v, 0);
+    return Object.entries(acc)
+        .map(([muscle, volume]) => ({
+            muscle,
+            volume,
+            percentage: total > 0 ? Math.round(volume / total * 1000) / 10 : 0,
+        }))
+        .sort((a, b) => b.volume - a.volume);
+});
+
 const pieSegments = computed(() => {
     const data  = muscleViewMode.value === 'group'
         ? groupedPieData.value.slice(0, 8)
-        : (props.muscleDistribution ?? []).filter(d => ALL_SUBMUSCLES_SET.has(d.muscle));
+        : expandedDistribution.value;
     const total = data.reduce((s, d) => s + d.volume, 0);
     if (!total) return [];
     let angle = -90;
