@@ -188,7 +188,7 @@ const muscleViewMode = ref('group'); // 'group' | 'detail' | 'neglected'
 // ── Filtre par grande catégorie musculaire ─────────────────────
 const MUSCLE_CATEGORIES = {
     'Haut du corps': ['Pectoraux', 'Épaules', 'Biceps', 'Avant-bras', 'Triceps', 'Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux'],
-    'Bas du corps':  ['Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets', 'Abdominaux', 'Core'],
+    'Bas du corps':  ['Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets'],
     'Poitrine': ['Pectoraux'],
     'Épaules':  ['Épaules'],
     'Biceps':   ['Biceps', 'Avant-bras'],
