@@ -236,39 +236,45 @@ const neglectedMuscles = computed(() => {
     return { type: 'least', muscles: sorted };
 });
 
-// Body map muscles NON travaillés → intensité proportionnelle aux sous-muscles non travaillés du groupe
+// Volume agrégé par groupe musculaire (gère anciens noms groupés ET noms anatomiques)
+function groupVolumes(distribution) {
+    const gv = {};
+    for (const d of distribution ?? []) {
+        if (!d.muscle || !d.volume) continue;
+        const subs = expandToSubmuscles(d.muscle);
+        if (!subs.length) continue;
+        const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
+        gv[group] = (gv[group] ?? 0) + d.volume;
+    }
+    return gv;
+}
+
+// Body map muscles NON travaillés → intensité inversée par groupe
+// groupe jamais fait → 5 (orange foncé), peu travaillé → 1-4, très travaillé → pas affiché
 const unworkedBodyMapMuscles = computed(() => {
-    const worked = workedSubmusclesSet(props.muscleDistribution);
+    const gv     = groupVolumes(props.muscleDistribution);
+    const maxVol = Math.max(...Object.values(gv), 0);
     const result = {};
-    for (const [, muscles] of Object.entries(MUSCLE_GROUPS)) {
-        const total = muscles.length;
-        const unworkedInGroup = muscles.filter(m => !worked.has(m));
-        if (!unworkedInGroup.length) continue;
-        const intensity = Math.max(1, Math.ceil((unworkedInGroup.length / total) * 5));
-        for (const m of unworkedInGroup) {
-            result[m] = intensity;
-        }
+    for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        const vol            = gv[group] ?? 0;
+        const neglectedRatio = maxVol > 0 ? 1 - (vol / maxVol) : 1;
+        const intensity      = Math.ceil(neglectedRatio * 5);
+        if (intensity <= 0) continue; // groupe le plus travaillé → masqué
+        for (const m of muscles) result[m] = intensity;
     }
     return result;
 });
 
-// ── Body map stats : intensité relative au muscle le plus travaillé ──
+// ── Body map stats : intensité relative au groupe le plus travaillé ──
 const bodyMapMuscles = computed(() => {
-    const data = props.muscleDistribution ?? [];
-    if (!data.length) return {};
-    const subVol = {};
-    for (const d of data) {
-        if (!d.muscle || !d.volume) continue;
-        const subs = expandToSubmuscles(d.muscle);
-        if (!subs.length) continue;
-        const share = d.volume / subs.length;
-        for (const m of subs) subVol[m] = (subVol[m] ?? 0) + share;
-    }
-    const maxVol = Math.max(...Object.values(subVol), 0);
+    const gv = groupVolumes(props.muscleDistribution);
+    const maxVol = Math.max(...Object.values(gv), 0);
     if (!maxVol) return {};
     const result = {};
-    for (const [m, vol] of Object.entries(subVol)) {
-        result[m] = Math.max(1, Math.ceil((vol / maxVol) * 5));
+    for (const [group, vol] of Object.entries(gv)) {
+        if (!vol) continue;
+        const intensity = Math.max(1, Math.ceil((vol / maxVol) * 5));
+        for (const m of MUSCLE_GROUPS[group] ?? []) result[m] = intensity;
     }
     return result;
 });
