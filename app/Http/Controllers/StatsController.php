@@ -150,7 +150,7 @@ class StatsController extends Controller
                 foreach ($log->exercises as $ex) {
                     $id = $ex->exercise_id;
                     if (!isset($rows[$id])) {
-                        $rows[$id] = ['exercise_id' => $id, 'name' => $ex->exercise_name, 'current' => 0, 'previous' => 0];
+                        $rows[$id] = ['exercise_id' => $id, 'name' => $ex->exercise_name, 'current' => 0, 'previous' => 0, 'muscles' => $ex->exercise?->muscles ?? []];
                     }
                     $vol = (int) $this->calcVolume(collect([$ex]));
                     if ($isThis) $rows[$id]['current']  += $vol;

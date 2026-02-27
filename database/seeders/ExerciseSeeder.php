@@ -397,11 +397,27 @@ class ExerciseSeeder extends Seeder
                 ])
             );
         }
+
+        // Cleanup pass for older global rows that may still contain generic muscle names.
+        Exercise::query()
+            ->where('is_global', true)
+            ->whereNotNull('muscles')
+            ->get(['id', 'muscles'])
+            ->each(function (Exercise $exercise): void {
+                $current = is_array($exercise->muscles) ? $exercise->muscles : [];
+                $fixed   = $this->normalizeMuscles($current);
+
+                if ($fixed !== $current) {
+                    $exercise->update(['muscles' => $fixed]);
+                }
+            });
     }
 
     private function normalizeMuscles(array $muscles): array
     {
         $normalized = [];
+        $aliases    = $this->aliasLookup();
+        $allowed    = $this->allowedLookup();
 
         foreach ($muscles as $muscle) {
             $name = trim((string) $muscle);
@@ -409,14 +425,61 @@ class ExerciseSeeder extends Seeder
                 continue;
             }
 
-            $expanded = self::MUSCLE_ALIASES[$name] ?? [$name];
+            $expanded = self::MUSCLE_ALIASES[$name]
+                ?? $aliases[$this->canonicalMuscleKey($name)]
+                ?? [$name];
+
             foreach ($expanded as $item) {
-                if (in_array($item, self::ALLOWED_MUSCLES, true)) {
-                    $normalized[] = $item;
+                $resolved = in_array($item, self::ALLOWED_MUSCLES, true)
+                    ? $item
+                    : ($allowed[$this->canonicalMuscleKey($item)] ?? null);
+
+                if ($resolved !== null) {
+                    $normalized[] = $resolved;
                 }
             }
         }
 
         return array_values(array_unique($normalized));
+    }
+
+    private function aliasLookup(): array
+    {
+        static $lookup = null;
+        if ($lookup !== null) {
+            return $lookup;
+        }
+
+        $lookup = [];
+        foreach (self::MUSCLE_ALIASES as $key => $value) {
+            $lookup[$this->canonicalMuscleKey((string) $key)] = $value;
+        }
+
+        return $lookup;
+    }
+
+    private function allowedLookup(): array
+    {
+        static $lookup = null;
+        if ($lookup !== null) {
+            return $lookup;
+        }
+
+        $lookup = [];
+        foreach (self::ALLOWED_MUSCLES as $muscle) {
+            $lookup[$this->canonicalMuscleKey($muscle)] = $muscle;
+        }
+
+        return $lookup;
+    }
+
+    private function canonicalMuscleKey(string $value): string
+    {
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $value);
+        $base  = $ascii !== false ? $ascii : $value;
+        $base  = strtolower($base);
+        $base  = preg_replace('/[^a-z0-9]+/u', ' ', $base) ?? $base;
+
+        return trim($base);
     }
 }

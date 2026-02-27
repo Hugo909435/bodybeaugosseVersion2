@@ -187,6 +187,8 @@ const muscleViewMode = ref('group'); // 'group' | 'detail' | 'neglected'
 
 // ── Filtre par grande catégorie musculaire ─────────────────────
 const MUSCLE_CATEGORIES = {
+    'Haut du corps': ['Pectoraux', 'Épaules', 'Biceps', 'Avant-bras', 'Triceps', 'Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux'],
+    'Bas du corps':  ['Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets', 'Abdominaux', 'Core'],
     'Poitrine': ['Pectoraux'],
     'Épaules':  ['Épaules'],
     'Biceps':   ['Biceps', 'Avant-bras'],
@@ -525,10 +527,33 @@ const PERIOD_LABELS = {
 
 const currentCompData = computed(() => props.comparisonData?.[comparePeriod.value] ?? []);
 
-const compareId = ref(currentCompData.value[0]?.exercise_id ?? null);
-watch(comparePeriod, () => { compareId.value = currentCompData.value[0]?.exercise_id ?? null; });
+const compareFilter = ref(''); // '' = tout
+const filteredCompData = computed(() => {
+    if (!compareFilter.value || compareFilter.value === 'exo') return currentCompData.value;
+    const allowed = new Set(MUSCLE_CATEGORIES[compareFilter.value] ?? []);
+    return currentCompData.value.filter(d =>
+        (d.muscles ?? []).some(m => {
+            const group = DB_TO_GROUP[m] ?? MUSCLE_PARENT[m] ?? (MUSCLE_GROUPS[m] ? m : null);
+            return group !== null && allowed.has(group);
+        })
+    );
+});
 
-const compareEx  = computed(() => currentCompData.value.find(d => d.exercise_id === compareId.value));
+const compareId = ref(filteredCompData.value[0]?.exercise_id ?? null);
+watch([comparePeriod, compareFilter], () => { compareId.value = currentCompData.value[0]?.exercise_id ?? null; });
+
+const compareEx = computed(() => {
+    if (compareFilter.value === 'exo') {
+        return filteredCompData.value.find(d => d.exercise_id === compareId.value) ?? null;
+    }
+    const data = filteredCompData.value;
+    if (!data.length) return null;
+    return {
+        name:     compareFilter.value || 'Tous les muscles',
+        current:  data.reduce((s, d) => s + d.current,  0),
+        previous: data.reduce((s, d) => s + d.previous, 0),
+    };
+});
 const compareMax = computed(() => Math.max(compareEx.value?.current ?? 0, compareEx.value?.previous ?? 0, 1));
 function pctDelta() {
     if (!compareEx.value) return null;
@@ -834,11 +859,24 @@ function pctDelta() {
                 </div>
 
                 <template v-else>
-                    <!-- Sélecteur exercice -->
-                    <select v-model="compareId"
+                    <!-- Filtre par zone -->
+                    <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;">
+                        <button v-for="cat in ['Tout', 'Haut du corps', 'Bas du corps', 'Par exercice']" :key="cat"
+                                @click="compareFilter = cat === 'Tout' ? '' : cat === 'Par exercice' ? 'exo' : cat"
+                                style="flex:1;padding:7px 0;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;white-space:nowrap;"
+                                :style="(cat === 'Tout' ? compareFilter === '' : cat === 'Par exercice' ? compareFilter === 'exo' : compareFilter === cat)
+                                    ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                    : 'background:transparent;border-color:#222;color:#555;'">
+                            {{ cat }}
+                        </button>
+                    </div>
+
+                    <!-- Sélecteur exercice (mode Par exercice uniquement) -->
+                    <select v-if="compareFilter === 'exo'" v-model="compareId"
                             style="width:100%;background:#161616;border:1.5px solid #2a2a2a;border-radius:12px;padding:13px 14px;font-size:15px;color:#F0F0F0;margin-bottom:16px;outline:none;cursor:pointer;">
                         <option v-for="d in currentCompData" :key="d.exercise_id" :value="d.exercise_id">{{ d.name }}</option>
                     </select>
+
 
                     <!-- Comparaison barres -->
                     <div v-if="compareEx" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:20px;">
