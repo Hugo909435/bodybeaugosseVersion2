@@ -173,8 +173,6 @@ function arcDonut(cx, cy, ro, ri, a1, a2) {
         `A${ri} ${ri} 0 ${lg} 0 ${si.x.toFixed(2)} ${si.y.toFixed(2)} Z`,
     ].join(' ');
 }
-const ALL_SUBMUSCLES_SET = new Set(ALL_SUBMUSCLES);
-
 const pieSegments = computed(() => {
     const data  = muscleViewMode.value === 'group'
         ? groupedPieData.value.slice(0, 8)
@@ -191,7 +189,8 @@ const pieSegments = computed(() => {
 });
 
 // ── Muscles négligés (mode Détaillé) ──────────────────────────
-const ALL_SUBMUSCLES = Object.values(MUSCLE_GROUPS).flat();
+const ALL_SUBMUSCLES     = Object.values(MUSCLE_GROUPS).flat();
+const ALL_SUBMUSCLES_SET = new Set(ALL_SUBMUSCLES);
 
 // Reverse map: sous-muscle → groupe parent
 const MUSCLE_PARENT = {};
