@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import BodyMap from '@/Components/BodyMap.vue';
 
 const props = defineProps({
     user:               Object,
@@ -114,15 +115,40 @@ const MUSCLE_GROUPS = {
     'Core':              ['Core (stabilisateurs)'],
 };
 
-const muscleViewMode = ref('group'); // 'group' | 'detail'
+const muscleViewMode = ref('group'); // 'group' | 'detail' | 'neglected'
+
+// Mapping noms DB bruts → groupe du donut (complète MUSCLE_PARENT)
+const DB_TO_GROUP = {
+    'Épaules':              'Épaules',
+    'Épaules médianes':     'Épaules',
+    'Épaules antérieures':  'Épaules',
+    'Épaules postérieures': 'Épaules',
+    'Pectoraux hauts':      'Pectoraux',
+    'Pectoraux bas':        'Pectoraux',
+    'Pectoraux internes':   'Pectoraux',
+    'Triceps longs':        'Triceps',
+    'Biceps longs':         'Biceps',
+    'Brachial':             'Avant-bras',
+    'Fléchisseurs':         'Avant-bras',
+    'Dorsaux':              'Grand dorsal',
+    'Dos':                  'Grand dorsal',
+    'Ischios':              'Ischio-jambiers',
+    'Ischios-jambiers':     'Ischio-jambiers',
+    'Quadris':              'Quadriceps',
+    'Abdominaux bas':       'Abdominaux',
+    'Obliques':             'Abdominaux',
+    'Transverse':           'Abdominaux',
+    'Core':                 'Abdominaux',
+    'Soléaire':             'Mollets',
+};
 
 const groupedPieData = computed(() => {
     const raw = props.muscleDistribution ?? [];
     const agg = {};
     for (const d of raw) {
-        // Nouveau nom de sous-muscle → cherche le groupe parent
-        // Ancien nom = directement le nom du groupe → l'utilise tel quel
-        const group = MUSCLE_PARENT[d.muscle] ?? (MUSCLE_GROUPS[d.muscle] ? d.muscle : null);
+        const group = DB_TO_GROUP[d.muscle]
+            ?? MUSCLE_PARENT[d.muscle]
+            ?? (MUSCLE_GROUPS[d.muscle] ? d.muscle : null);
         if (group) agg[group] = (agg[group] ?? 0) + d.volume;
     }
     const total = Object.values(agg).reduce((s, v) => s + v, 0);
@@ -172,13 +198,11 @@ for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
 }
 
 const neglectedMuscles = computed(() => {
-    if (muscleViewMode.value !== 'detail') return null;
     const raw    = props.muscleDistribution ?? [];
     const worked = new Set(raw.map(d => d.muscle));
     const unworked = ALL_SUBMUSCLES.filter(m => !worked.has(m));
 
     if (unworked.length > 0) {
-        // Grouper par parent
         const byGroup = {};
         for (const m of unworked) {
             const g = MUSCLE_PARENT[m];
@@ -191,6 +215,36 @@ const neglectedMuscles = computed(() => {
     // Tous travaillés → 5 moins travaillés
     const sorted = [...raw].sort((a, b) => a.volume - b.volume).slice(0, 5);
     return { type: 'least', muscles: sorted };
+});
+
+// Body map muscles NON travaillés → intensité proportionnelle aux sous-muscles non travaillés du groupe
+const unworkedBodyMapMuscles = computed(() => {
+    const worked = new Set((props.muscleDistribution ?? []).map(d => d.muscle));
+    const result = {};
+    for (const [, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        const total = muscles.length;
+        const unworkedInGroup = muscles.filter(m => !worked.has(m));
+        if (!unworkedInGroup.length) continue;
+        const intensity = Math.max(1, Math.ceil((unworkedInGroup.length / total) * 5));
+        for (const m of unworkedInGroup) {
+            result[m] = intensity;
+        }
+    }
+    return result;
+});
+
+// ── Body map stats : intensité relative au muscle le plus travaillé ──
+const bodyMapMuscles = computed(() => {
+    const data = props.muscleDistribution ?? [];
+    if (!data.length) return {};
+    const maxPct = Math.max(...data.map(d => d.percentage));
+    if (!maxPct) return {};
+    const result = {};
+    for (const d of data) {
+        if (d.muscle && d.percentage > 0)
+            result[d.muscle] = Math.max(1, Math.ceil((d.percentage / maxPct) * 5));
+    }
+    return result;
 });
 
 // ── Comparaison ───────────────────────────────────────────────
@@ -304,26 +358,33 @@ function pctDelta() {
             ═════════════════════════════════════════════════ -->
             <div v-if="tab === 'muscles'">
 
-                <!-- Toggle Groupe / Détaillé -->
-                <div style="display:flex;gap:6px;margin-bottom:14px;">
+                <!-- Toggle Groupe / Détaillé / Non travaillés -->
+                <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;">
                     <button @click="muscleViewMode = 'group'"
-                            style="padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            style="white-space:nowrap;padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
                             :style="muscleViewMode === 'group'
                                 ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
                                 : 'background:transparent;border-color:#222;color:#555;'">
                         Groupe
                     </button>
                     <button @click="muscleViewMode = 'detail'"
-                            style="padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            style="white-space:nowrap;padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
                             :style="muscleViewMode === 'detail'
                                 ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
                                 : 'background:transparent;border-color:#222;color:#555;'">
                         Détaillé
                     </button>
+                    <button @click="muscleViewMode = 'neglected'"
+                            style="white-space:nowrap;padding:7px 16px;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="muscleViewMode === 'neglected'
+                                ? 'background:#E8372A;border-color:#E8372A;color:#fff;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Non travaillés
+                    </button>
                 </div>
 
-                <!-- Donut pie -->
-                <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
+                <!-- Donut pie (masqué en mode Non travaillés) -->
+                <div v-if="muscleViewMode !== 'neglected'" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
                     <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Répartition musculaire</div>
                     <div v-if="!pieSegments.length" style="color:#444;font-size:0.78rem;">Aucune donnée (ajoute des muscles à tes exercices).</div>
                     <div v-else style="display:flex;align-items:flex-start;gap:16px;">
@@ -346,46 +407,67 @@ function pctDelta() {
                     </div>
                 </div>
 
-                <!-- ── Muscles non / peu travaillés (mode Détaillé) ── -->
-                <div v-if="neglectedMuscles && pieSegments.length"
-                     style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;">
+                <!-- ── Vue corps globale (Groupe + Détaillé) ─────── -->
+                <div v-if="muscleViewMode !== 'neglected' && Object.keys(bodyMapMuscles).length"
+                     style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
+                    <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Zones musculaires travaillées</div>
+                    <BodyMap :muscleIntensity="bodyMapMuscles" />
+                </div>
 
-                    <!-- Cas 1 : muscles non travaillés -->
-                    <template v-if="neglectedMuscles.type === 'none'">
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-                            <div style="width:8px;height:8px;border-radius:50%;background:#E8372A;flex-shrink:0;"></div>
-                            <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles non travaillés</span>
+                <!-- ── Onglet Non travaillés ──────────────────────── -->
+                <template v-if="muscleViewMode === 'neglected'">
+
+                    <!-- SVG corps — muscles non travaillés en orange -->
+                    <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
+                        <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:6px;">Zones non travaillées</div>
+                        <div v-if="!Object.keys(unworkedBodyMapMuscles).length"
+                             style="text-align:center;padding:24px 0;color:#444;font-size:0.82rem;">
+                            Tous les muscles ont été travaillés 💪
                         </div>
-                        <div style="display:flex;flex-direction:column;gap:12px;">
-                            <div v-for="(muscles, group) in neglectedMuscles.byGroup" :key="group">
-                                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#333;margin-bottom:6px;">{{ group }}</div>
-                                <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                                    <span v-for="m in muscles" :key="m"
-                                          style="font-size:0.72rem;padding:4px 10px;border-radius:20px;background:#1a1a1a;color:#444;border:1px solid #222;">
-                                        {{ m }}
-                                    </span>
+                        <BodyMap v-else :muscleIntensity="unworkedBodyMapMuscles"
+                                 :highlightedColors="['#FFE5CC','#FFC080','#FF8C00','#CC6600','#993300']" />
+                    </div>
+
+                    <!-- Liste groupée -->
+                    <div v-if="neglectedMuscles" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;">
+
+                        <!-- Cas 1 : muscles non travaillés -->
+                        <template v-if="neglectedMuscles.type === 'none'">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                                <div style="width:8px;height:8px;border-radius:50%;background:#E8372A;flex-shrink:0;"></div>
+                                <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles non travaillés</span>
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:12px;">
+                                <div v-for="(muscles, group) in neglectedMuscles.byGroup" :key="group">
+                                    <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#333;margin-bottom:6px;">{{ group }}</div>
+                                    <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                                        <span v-for="m in muscles" :key="m"
+                                              style="font-size:0.72rem;padding:4px 10px;border-radius:20px;background:#1a1a1a;color:#444;border:1px solid #222;">
+                                            {{ m }}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </template>
+                        </template>
 
-                    <!-- Cas 2 : tous travaillés, afficher les 5 moins travaillés -->
-                    <template v-else-if="neglectedMuscles.type === 'least'">
-                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
-                            <div style="width:8px;height:8px;border-radius:50%;background:#FF8C00;flex-shrink:0;"></div>
-                            <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles les moins travaillés</span>
-                        </div>
-                        <div style="display:flex;flex-direction:column;gap:8px;">
-                            <div v-for="(d, i) in neglectedMuscles.muscles" :key="d.muscle"
-                                 style="display:flex;align-items:center;gap:10px;">
-                                <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;color:#2a2a2a;min-width:16px;">{{ i + 1 }}</span>
-                                <span style="font-size:0.8rem;flex:1;color:#555;">{{ d.muscle }}</span>
-                                <span style="font-size:0.72rem;color:#333;">{{ d.percentage }}%</span>
+                        <!-- Cas 2 : tous travaillés → 5 moins travaillés -->
+                        <template v-else-if="neglectedMuscles.type === 'least'">
+                            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+                                <div style="width:8px;height:8px;border-radius:50%;background:#FF8C00;flex-shrink:0;"></div>
+                                <span style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;">Muscles les moins travaillés</span>
                             </div>
-                        </div>
-                    </template>
+                            <div style="display:flex;flex-direction:column;gap:8px;">
+                                <div v-for="(d, i) in neglectedMuscles.muscles" :key="d.muscle"
+                                     style="display:flex;align-items:center;gap:10px;">
+                                    <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;color:#2a2a2a;min-width:16px;">{{ i + 1 }}</span>
+                                    <span style="font-size:0.8rem;flex:1;color:#555;">{{ d.muscle }}</span>
+                                    <span style="font-size:0.72rem;color:#333;">{{ d.percentage }}%</span>
+                                </div>
+                            </div>
+                        </template>
 
-                </div>
+                    </div>
+                </template>
 
             </div>
 

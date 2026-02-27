@@ -114,7 +114,7 @@ class WorkoutLogController extends Controller
             abort(403);
         }
 
-        $log->load(['exercises', 'session']);
+        $log->load(['exercises.exercise', 'session']);
 
         // PRs actuels pour chaque exercice de cette séance
         $exerciseIds = $log->exercises->pluck('exercise_id')->unique()->toArray();
@@ -132,11 +132,17 @@ class WorkoutLogController extends Controller
 
         $user = Auth::user();
 
+        // Muscles par exercise_id pour la body map
+        $musclesByExercise = $log->exercises->mapWithKeys(fn ($ex) => [
+            $ex->exercise_id => $ex->exercise?->muscles ?? [],
+        ]);
+
         return Inertia::render('WorkoutLog/Active', [
-            'log'         => $log,
-            'user'        => $user,
-            'prs'         => $prs,
-            'coachHints'  => $user->coach_enabled ? $this->computeCoachHints($log) : [],
+            'log'              => $log,
+            'user'             => $user,
+            'prs'              => $prs,
+            'coachHints'       => $user->coach_enabled ? $this->computeCoachHints($log) : [],
+            'musclesByExercise'=> $musclesByExercise,
         ]);
     }
 
@@ -145,7 +151,8 @@ class WorkoutLogController extends Controller
         $hints = [];
 
         foreach ($log->exercises as $ex) {
-            $recent = WorkoutLogExercise::whereHas('log', fn ($q) =>
+            // Récupère toutes les occurrences passées de cet exercice (séances terminées)
+            $all = WorkoutLogExercise::whereHas('log', fn ($q) =>
                 $q->where('user_id', $log->user_id)->whereNotNull('finished_at')
             )
             ->where('exercise_id', $ex->exercise_id)
@@ -154,15 +161,22 @@ class WorkoutLogController extends Controller
                     ->whereColumn('workout_logs.id', 'workout_log_exercises.workout_log_id')
                     ->limit(1)
             )
-            ->limit(3)
             ->get();
+
+            // Garde uniquement les séances où l'exercice a été réellement effectué
+            // (au moins une série validée avec un poids > 0)
+            $recent = $all->filter(fn ($e) =>
+                collect($e->sets)
+                    ->filter(fn ($s) => ($s['done'] ?? false) && (float)($s['weight'] ?? 0) > 0)
+                    ->isNotEmpty()
+            )->take(3);
 
             if ($recent->count() < 3) continue;
 
             $maxWeights = $recent->map(fn ($e) =>
                 collect($e->sets)
-                    ->filter(fn ($s) => $s['done'] ?? false)
-                    ->max(fn ($s) => (float) ($s['weight'] ?? 0)) ?? 0
+                    ->filter(fn ($s) => ($s['done'] ?? false))
+                    ->max(fn ($s) => (float)($s['weight'] ?? 0)) ?? 0
             );
 
             if ($maxWeights->min() > 0 && $maxWeights->max() == $maxWeights->min()) {

@@ -170,14 +170,13 @@ onUnmounted(() => {
                 <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Accueil</span>
             </Link>
 
-            <Link href="/friends"
+            <Link href="/stats"
                   style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/friends') ? 'color:#F0F0F0' : 'color:#444'">
+                  :style="$page.url.startsWith('/stats') ? 'color:#F0F0F0' : 'color:#444'">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
                 </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Amis</span>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Stats</span>
             </Link>
 
             <Link href="/sessions/create"
@@ -198,13 +197,14 @@ onUnmounted(() => {
                 <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Exercices</span>
             </Link>
 
-            <Link href="/stats"
+            <Link href="/friends"
                   style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/stats') ? 'color:#F0F0F0' : 'color:#444'">
+                  :style="$page.url.startsWith('/friends') ? 'color:#F0F0F0' : 'color:#444'">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                 </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Stats</span>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Amis</span>
             </Link>
         </nav>
 

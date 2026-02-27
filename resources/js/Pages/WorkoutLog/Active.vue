@@ -3,12 +3,14 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import ProgressChart from '@/Components/ProgressChart.vue';
+import BodyMap from '@/Components/BodyMap.vue';
 
 const props = defineProps({
-    log:         Object,
-    user:        Object,
-    prs:         Object, // { exercise_id: max_weight }
-    coachHints:  Object, // { exercise_id: { weight } }
+    log:               Object,
+    user:              Object,
+    prs:               Object, // { exercise_id: max_weight }
+    coachHints:        Object, // { exercise_id: { weight } }
+    musclesByExercise: Object, // { exercise_id: ['Pectoraux', 'Triceps', ...] }
 });
 
 const STORAGE_KEY = `bbg_workout_${props.log.id}`;
@@ -59,6 +61,20 @@ function prevAlt(ex) { if (ex._optIdx > 0) switchAlt(ex, ex._optIdx - 1); }
 function nextAlt(ex) { if (ex._optIdx < ex._options.length - 1) switchAlt(ex, ex._optIdx + 1); }
 
 function doneCount(ex) { return ex.sets.filter(s => s.done).length; }
+
+// ── Onglets ────────────────────────────────────────────────────
+const activeTab = ref('exercices'); // 'exercices' | 'corps'
+
+// ── Body map — 1 point par exercice ayant au moins 1 série validée ──
+const muscleIntensity = computed(() => {
+    const result = {};
+    exercises.value.forEach(ex => {
+        if (!ex.sets.some(s => s.done)) return;
+        const muscles = props.musclesByExercise?.[ex.exercise_id] ?? [];
+        muscles.forEach(m => { result[m] = (result[m] ?? 0) + 1; });
+    });
+    return result;
+});
 
 // ── Notification nouveau PR ────────────────────────────────────
 const prToast   = ref(null);
@@ -288,8 +304,31 @@ function formatDate(dateStr) {
             </h1>
         </div>
 
+        <!-- ── Onglets ────────────────────────────────────────── -->
+        <div style="display:flex;gap:6px;margin-bottom:18px;background:#111;border-radius:14px;padding:4px;">
+            <button @click="activeTab = 'exercices'"
+                    style="flex:1;padding:9px;border-radius:10px;border:none;cursor:pointer;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;transition:all 0.18s;"
+                    :style="activeTab === 'exercices'
+                        ? `background:${sessionColor};color:#000;`
+                        : 'background:transparent;color:#555;'">
+                Exercices
+            </button>
+            <button @click="activeTab = 'corps'"
+                    style="flex:1;padding:9px;border-radius:10px;border:none;cursor:pointer;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;transition:all 0.18s;"
+                    :style="activeTab === 'corps'
+                        ? `background:${sessionColor};color:#000;`
+                        : 'background:transparent;color:#555;'">
+                Corps
+            </button>
+        </div>
+
+        <!-- ── Vue Corps ───────────────────────────────────────── -->
+        <div v-if="activeTab === 'corps'" style="margin-bottom:160px;">
+            <BodyMap :muscleIntensity="muscleIntensity" />
+        </div>
+
         <!-- ── Exercices ───────────────────────────────────── -->
-        <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:160px;">
+        <div v-if="activeTab === 'exercices'" style="display:flex;flex-direction:column;gap:14px;margin-bottom:160px;">
             <div v-for="ex in exercises" :key="ex.id"
                  style="background:#161616;border-radius:16px;overflow:hidden;"
                  :style="`border-left:4px solid ${sessionColor}`">
