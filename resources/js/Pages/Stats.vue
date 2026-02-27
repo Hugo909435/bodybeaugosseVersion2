@@ -185,6 +185,31 @@ const MUSCLE_GROUPS = {
 
 const muscleViewMode = ref('group'); // 'group' | 'detail' | 'neglected'
 
+// ── Filtre par grande catégorie musculaire ─────────────────────
+const MUSCLE_CATEGORIES = {
+    'Poitrine': ['Pectoraux'],
+    'Épaules':  ['Épaules'],
+    'Bras':     ['Triceps', 'Biceps', 'Avant-bras'],
+    'Dos':      ['Grand dorsal', 'Trapèze', 'Rhomboïdes', 'Érecteurs spinaux'],
+    'Jambes':   ['Quadriceps', 'Ischio-jambiers', 'Fessiers', 'Adducteurs', 'Abducteurs', 'Mollets'],
+    'Core':     ['Abdominaux', 'Core'],
+};
+
+const muscleFilter = ref(null); // null = tout
+
+// Noms de groupes MUSCLE_GROUPS actifs selon le filtre
+const filteredGroupNames = computed(() => {
+    if (!muscleFilter.value) return new Set(Object.keys(MUSCLE_GROUPS));
+    return new Set(MUSCLE_CATEGORIES[muscleFilter.value] ?? []);
+});
+
+// Sous-muscles actifs selon le filtre
+const filteredSubMuscles = computed(() => {
+    if (!muscleFilter.value) return ALL_SUBMUSCLES_SET;
+    const subs = (MUSCLE_CATEGORIES[muscleFilter.value] ?? []).flatMap(g => MUSCLE_GROUPS[g] ?? []);
+    return new Set(subs);
+});
+
 // Mapping noms DB bruts → groupe du donut (complète MUSCLE_PARENT)
 const DB_TO_GROUP = {
     'Épaules':              'Épaules',
@@ -217,7 +242,8 @@ const groupedPieData = computed(() => {
         const group = DB_TO_GROUP[d.muscle]
             ?? MUSCLE_PARENT[d.muscle]
             ?? (MUSCLE_GROUPS[d.muscle] ? d.muscle : null);
-        if (group) agg[group] = (agg[group] ?? 0) + d.volume;
+        if (!group || !filteredGroupNames.value.has(group)) continue;
+        agg[group] = (agg[group] ?? 0) + d.volume;
     }
     const total = Object.values(agg).reduce((s, v) => s + v, 0);
     return Object.entries(agg)
@@ -251,7 +277,10 @@ const expandedDistribution = computed(() => {
             : expandToSubmuscles(d.muscle);
         if (!subs.length) continue;
         const share = d.volume / subs.length;
-        for (const m of subs) acc[m] = (acc[m] ?? 0) + share;
+        for (const m of subs) {
+            if (!filteredSubMuscles.value.has(m)) continue;
+            acc[m] = (acc[m] ?? 0) + share;
+        }
     }
     const total = Object.values(acc).reduce((s, v) => s + v, 0);
     return Object.entries(acc)
@@ -309,20 +338,28 @@ function workedSubmusclesSet(distribution) {
 const neglectedMuscles = computed(() => {
     const raw      = props.muscleDistribution ?? [];
     const worked   = workedSubmusclesSet(raw);
-    const unworked = ALL_SUBMUSCLES.filter(m => !worked.has(m));
+    // Sous-muscles non travaillés dans la catégorie filtrée seulement
+    const unworked = ALL_SUBMUSCLES.filter(m =>
+        !worked.has(m) && filteredSubMuscles.value.has(m)
+    );
 
     if (unworked.length > 0) {
         const byGroup = {};
         for (const m of unworked) {
             const g = MUSCLE_PARENT[m];
+            if (!filteredGroupNames.value.has(g)) continue;
             if (!byGroup[g]) byGroup[g] = [];
             byGroup[g].push(m);
         }
-        return { type: 'none', byGroup };
+        if (Object.keys(byGroup).length) return { type: 'none', byGroup };
     }
 
-    // Tous travaillés → 5 moins travaillés
-    const sorted = [...raw].sort((a, b) => a.volume - b.volume).slice(0, 5);
+    // Tous travaillés dans la catégorie → 5 moins travaillés (filtrés)
+    const filtered = raw.filter(d => {
+        const group = DB_TO_GROUP[d.muscle] ?? MUSCLE_PARENT[d.muscle] ?? (MUSCLE_GROUPS[d.muscle] ? d.muscle : null);
+        return group && filteredGroupNames.value.has(group);
+    });
+    const sorted = [...filtered].sort((a, b) => a.volume - b.volume).slice(0, 5);
     return { type: 'least', muscles: sorted };
 });
 
@@ -356,6 +393,7 @@ const bodyMapMuscles = computed(() => {
 
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        if (!filteredGroupNames.value.has(group)) continue;
         const vol = gv[group];
         if (!vol) continue;
 
@@ -431,6 +469,7 @@ const unworkedBodyMapMuscles = computed(() => {
 
     const result = {};
     for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
+        if (!filteredGroupNames.value.has(group)) continue;
         // Si le groupe a le moindre sous-muscle travaillé → exclu (sa zone est dans "travaillés")
         if (muscles.some(m => worked.has(m))) continue;
 
@@ -585,6 +624,25 @@ function pctDelta() {
                                 ? 'background:#E8372A;border-color:#E8372A;color:#fff;'
                                 : 'background:transparent;border-color:#222;color:#555;'">
                         Non travaillés
+                    </button>
+                </div>
+
+                <!-- Filtre par groupe musculaire -->
+                <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
+                    <button @click="muscleFilter = null"
+                            style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="muscleFilter === null
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Tout
+                    </button>
+                    <button v-for="cat in Object.keys(MUSCLE_CATEGORIES)" :key="cat"
+                            @click="muscleFilter = cat"
+                            style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="muscleFilter === cat
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        {{ cat }}
                     </button>
                 </div>
 
