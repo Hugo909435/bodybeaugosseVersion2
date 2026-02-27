@@ -236,7 +236,8 @@ const neglectedMuscles = computed(() => {
     return { type: 'least', muscles: sorted };
 });
 
-// Volume agrégé par groupe musculaire (gère anciens noms groupés ET noms anatomiques)
+// Volume agrégé par groupe musculaire — MAX par groupe pour éviter l'inflation
+// (un exercice cible N sous-muscles du même groupe, chacun à 100% du volume → on prend le max, pas la somme)
 function groupVolumes(distribution) {
     const gv = {};
     for (const d of distribution ?? []) {
@@ -244,7 +245,7 @@ function groupVolumes(distribution) {
         const subs = expandToSubmuscles(d.muscle);
         if (!subs.length) continue;
         const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
-        gv[group] = (gv[group] ?? 0) + d.volume;
+        gv[group] = Math.max(gv[group] ?? 0, d.volume);
     }
     return gv;
 }
@@ -270,23 +271,23 @@ const bodyMapMuscles = computed(() => {
     const data = props.muscleDistribution ?? [];
     if (!data.length) return {};
 
-    // Agrège les pourcentages par groupe
+    // MAX du % par groupe pour éviter l'inflation des groupes à plusieurs sous-muscles
     const groupPct = {};
     for (const d of data) {
         if (!d.muscle || !d.percentage) continue;
         const subs = expandToSubmuscles(d.muscle);
         if (!subs.length) continue;
         const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
-        groupPct[group] = (groupPct[group] ?? 0) + d.percentage;
+        groupPct[group] = Math.max(groupPct[group] ?? 0, d.percentage);
     }
 
-    // Seuils absolus : reflète la part réelle du volume total
-    // 40%+→5  20%+→4  10%+→3  4%+→2  >0%→1
+    // Seuils basés sur le % réel d'un sous-muscle (après déduplication)
+    // 30%+→5  15%+→4  7%+→3  3%+→2  >0%→1
     function pctToIntensity(pct) {
-        if (pct >= 40) return 5;
-        if (pct >= 20) return 4;
-        if (pct >= 10) return 3;
-        if (pct >=  4) return 2;
+        if (pct >= 30) return 5;
+        if (pct >= 15) return 4;
+        if (pct >=  7) return 3;
+        if (pct >=  3) return 2;
         return 1;
     }
 
