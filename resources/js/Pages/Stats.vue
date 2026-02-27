@@ -173,10 +173,12 @@ function arcDonut(cx, cy, ro, ri, a1, a2) {
         `A${ri} ${ri} 0 ${lg} 0 ${si.x.toFixed(2)} ${si.y.toFixed(2)} Z`,
     ].join(' ');
 }
+const ALL_SUBMUSCLES_SET = new Set(ALL_SUBMUSCLES);
+
 const pieSegments = computed(() => {
     const data  = muscleViewMode.value === 'group'
         ? groupedPieData.value.slice(0, 8)
-        : (props.muscleDistribution ?? []);
+        : (props.muscleDistribution ?? []).filter(d => ALL_SUBMUSCLES_SET.has(d.muscle));
     const total = data.reduce((s, d) => s + d.volume, 0);
     if (!total) return [];
     let angle = -90;
@@ -199,7 +201,7 @@ for (const [group, muscles] of Object.entries(MUSCLE_GROUPS)) {
 
 const neglectedMuscles = computed(() => {
     const raw    = props.muscleDistribution ?? [];
-    const worked = new Set(raw.map(d => d.muscle));
+    const worked = new Set(raw.filter(d => ALL_SUBMUSCLES_SET.has(d.muscle)).map(d => d.muscle));
     const unworked = ALL_SUBMUSCLES.filter(m => !worked.has(m));
 
     if (unworked.length > 0) {
@@ -219,7 +221,7 @@ const neglectedMuscles = computed(() => {
 
 // Body map muscles NON travaillés → intensité proportionnelle aux sous-muscles non travaillés du groupe
 const unworkedBodyMapMuscles = computed(() => {
-    const worked = new Set((props.muscleDistribution ?? []).map(d => d.muscle));
+    const worked = new Set((props.muscleDistribution ?? []).filter(d => ALL_SUBMUSCLES_SET.has(d.muscle)).map(d => d.muscle));
     const result = {};
     for (const [, muscles] of Object.entries(MUSCLE_GROUPS)) {
         const total = muscles.length;
@@ -241,7 +243,7 @@ const bodyMapMuscles = computed(() => {
     if (!maxPct) return {};
     const result = {};
     for (const d of data) {
-        if (d.muscle && d.percentage > 0)
+        if (d.muscle && d.percentage > 0 && ALL_SUBMUSCLES_SET.has(d.muscle))
             result[d.muscle] = Math.max(1, Math.ceil((d.percentage / maxPct) * 5));
     }
     return result;
