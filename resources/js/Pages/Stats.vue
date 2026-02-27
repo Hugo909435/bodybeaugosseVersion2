@@ -265,15 +265,35 @@ const unworkedBodyMapMuscles = computed(() => {
     return result;
 });
 
-// ── Body map stats : intensité relative au groupe le plus travaillé ──
+// ── Body map stats : intensité basée sur le % du volume total ──
 const bodyMapMuscles = computed(() => {
-    const gv = groupVolumes(props.muscleDistribution);
-    const maxVol = Math.max(...Object.values(gv), 0);
-    if (!maxVol) return {};
+    const data = props.muscleDistribution ?? [];
+    if (!data.length) return {};
+
+    // Agrège les pourcentages par groupe
+    const groupPct = {};
+    for (const d of data) {
+        if (!d.muscle || !d.percentage) continue;
+        const subs = expandToSubmuscles(d.muscle);
+        if (!subs.length) continue;
+        const group = MUSCLE_PARENT[subs[0]] ?? subs[0];
+        groupPct[group] = (groupPct[group] ?? 0) + d.percentage;
+    }
+
+    // Seuils absolus : reflète la part réelle du volume total
+    // 40%+→5  20%+→4  10%+→3  4%+→2  >0%→1
+    function pctToIntensity(pct) {
+        if (pct >= 40) return 5;
+        if (pct >= 20) return 4;
+        if (pct >= 10) return 3;
+        if (pct >=  4) return 2;
+        return 1;
+    }
+
     const result = {};
-    for (const [group, vol] of Object.entries(gv)) {
-        if (!vol) continue;
-        const intensity = Math.max(1, Math.ceil((vol / maxVol) * 5));
+    for (const [group, pct] of Object.entries(groupPct)) {
+        if (!pct) continue;
+        const intensity = pctToIntensity(pct);
         for (const m of MUSCLE_GROUPS[group] ?? []) result[m] = intensity;
     }
     return result;
