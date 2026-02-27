@@ -71,9 +71,9 @@ function toggleEditMuscle(muscle) {
 const showForm = ref(false);
 const search   = ref('');
 
-const allExercises = Object.values(props.exercisesByCategory).flat();
-const myExercises  = allExercises.filter(e => !e.is_global);
-const totalExercises = allExercises.length;
+const allExercises = computed(() => Object.values(props.exercisesByCategory ?? {}).flat());
+const myExercises  = computed(() => allExercises.value.filter(e => !e.is_global));
+const totalExercises = computed(() => allExercises.value.length);
 
 const filtered = (list) => {
     if (!search.value) return list;

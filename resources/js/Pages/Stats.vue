@@ -70,6 +70,74 @@ const historyByMonth = computed(() => {
     return Object.values(groups);
 });
 
+// ── Historique: vue liste/calendrier dans le meme onglet ─────
+const historyView = ref('list'); // list | calendar
+
+function monthKeyFromDateStr(dateStr) {
+    const d = new Date(dateStr);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+function monthDateFromKey(key) {
+    const [y, m] = (key ?? '').split('-').map(Number);
+    if (!y || !m) return new Date();
+    return new Date(y, m - 1, 1);
+}
+
+const initialHistoryMonth = (() => {
+    const firstDate = props.sessionHistory?.[0]?.date;
+    if (firstDate) return monthKeyFromDateStr(firstDate);
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+})();
+
+const historyMonth = ref(initialHistoryMonth);
+
+const historyMonthLabel = computed(() =>
+    monthDateFromKey(historyMonth.value).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+);
+
+function shiftHistoryMonth(delta) {
+    const d = monthDateFromKey(historyMonth.value);
+    d.setMonth(d.getMonth() + delta);
+    historyMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const historySessionsInMonth = computed(() =>
+    (props.sessionHistory ?? []).filter(s => monthKeyFromDateStr(s.date) === historyMonth.value)
+);
+
+const historyDotsByDate = computed(() => {
+    const map = {};
+    for (const s of historySessionsInMonth.value) {
+        if (!map[s.date]) map[s.date] = [];
+        if (!map[s.date].includes(s.color)) map[s.date].push(s.color);
+    }
+    return map;
+});
+
+const historyCalendarCells = computed(() => {
+    const d = monthDateFromKey(historyMonth.value);
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // lundi = 0
+
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) cells.push({ key: `empty-start-${i}`, empty: true });
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        cells.push({
+            key: dateKey,
+            empty: false,
+            day,
+            dots: historyDotsByDate.value[dateKey] ?? [],
+        });
+    }
+    const trailing = (7 - (cells.length % 7)) % 7;
+    for (let i = 0; i < trailing; i++) cells.push({ key: `empty-end-${i}`, empty: true });
+    return cells;
+});
+
 // ── Helpers formatage ─────────────────────────────────────────
 function fmtVol(v) {
     if (!v) return '0 kg';
@@ -372,11 +440,17 @@ function pctDelta() {
                 <!-- ── Séances par semaine ────────────────────── -->
                 <div style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:18px;margin-bottom:16px;">
                     <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Séances / semaine (12 semaines)</div>
-                    <div style="display:flex;align-items:flex-end;gap:5px;height:72px;">
+                    <div style="display:flex;align-items:flex-end;gap:5px;padding-top:14px;min-height:86px;">
                         <div v-for="w in sessionsByWeek" :key="w.label"
+                             :title="`${w.count} séance${w.count > 1 ? 's' : ''}`"
                              style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
-                            <div style="width:100%;border-radius:4px 4px 0 0;min-height:3px;transition:height 0.4s;"
-                                 :style="`height:${maxWeekCount > 0 ? Math.max(3, Math.round((w.count/maxWeekCount)*56)) : 3}px;background:${w.count ? '#00C97A' : '#1e1e1e'};`">
+                            <div style="position:relative;width:100%;display:flex;justify-content:center;">
+                                <span :style="`position:absolute;top:-12px;font-size:0.58rem;font-weight:700;line-height:1;color:${w.count ? '#F0F0F0' : '#444'};`">
+                                    {{ w.count }}
+                                </span>
+                                <div style="width:100%;border-radius:4px 4px 0 0;min-height:3px;transition:height 0.4s;"
+                                     :style="`height:${maxWeekCount > 0 ? Math.max(3, Math.round((w.count/maxWeekCount)*56)) : 3}px;background:${w.count ? '#00C97A' : '#1e1e1e'};`">
+                                </div>
                             </div>
                             <span style="font-size:0.48rem;color:#444;white-space:nowrap;">{{ w.label }}</span>
                         </div>
@@ -626,13 +700,29 @@ function pctDelta() {
                  ONGLET : HISTORIQUE
             ═════════════════════════════════════════════════ -->
             <div v-if="tab === 'history'">
+                <div style="display:flex;gap:6px;margin-bottom:12px;">
+                    <button @click="historyView = 'list'"
+                            style="padding:7px 14px;border-radius:50px;font-size:0.76rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="historyView === 'list'
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Liste
+                    </button>
+                    <button @click="historyView = 'calendar'"
+                            style="padding:7px 14px;border-radius:50px;font-size:0.76rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="historyView === 'calendar'
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Calendrier
+                    </button>
+                </div>
 
                 <div v-if="!sessionHistory?.length" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:32px;text-align:center;">
                     <div style="font-size:2rem;margin-bottom:10px;">📋</div>
                     <p style="color:#444;font-size:0.82rem;">Aucune séance terminée pour l'instant.</p>
                 </div>
 
-                <div v-else style="display:flex;flex-direction:column;gap:20px;">
+                <div v-else-if="historyView === 'list'" style="display:flex;flex-direction:column;gap:20px;">
                     <div v-for="group in historyByMonth" :key="group.label">
 
                         <!-- En-tête mois -->
@@ -683,6 +773,47 @@ function pctDelta() {
                             </div>
                         </div>
 
+                    </div>
+                </div>
+
+                <div v-else style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:14px;">
+                    <div style="display:grid;grid-template-columns:30px 1fr 30px;align-items:center;gap:8px;margin-bottom:10px;">
+                        <button @click="shiftHistoryMonth(-1)"
+                                style="width:30px;height:30px;border-radius:8px;border:1px solid #222;background:#111;color:#F0F0F0;cursor:pointer;">
+                            ‹
+                        </button>
+                        <div style="text-align:center;font-size:0.85rem;font-weight:700;text-transform:capitalize;">
+                            {{ historyMonthLabel }}
+                        </div>
+                        <button @click="shiftHistoryMonth(1)"
+                                style="width:30px;height:30px;border-radius:8px;border:1px solid #222;background:#111;color:#F0F0F0;cursor:pointer;">
+                            ›
+                        </button>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:6px;">
+                        <div v-for="(d, idx) in ['L','M','M','J','V','S','D']" :key="`${d}-${idx}`"
+                             style="text-align:center;font-size:0.55rem;color:#555;letter-spacing:0.5px;padding:2px 0;">
+                            {{ d }}
+                        </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;">
+                        <div v-for="cell in historyCalendarCells"
+                             :key="cell.key"
+                             style="min-height:46px;border-radius:8px;border:1px solid #1f1f1f;background:#121212;padding:5px;position:relative;">
+                            <template v-if="!cell.empty">
+                                <div style="font-size:0.68rem;font-weight:600;color:#999;line-height:1;">
+                                    {{ cell.day }}
+                                </div>
+                                <div style="position:absolute;left:5px;right:5px;bottom:5px;display:flex;align-items:center;gap:3px;flex-wrap:wrap;">
+                                    <span v-for="(color, idx) in cell.dots.slice(0, 4)"
+                                          :key="`${cell.key}-${idx}`"
+                                          style="width:6px;height:6px;border-radius:50%;display:inline-block;"
+                                          :style="`background:${color}`"></span>
+                                </div>
+                            </template>
+                        </div>
                     </div>
                 </div>
 

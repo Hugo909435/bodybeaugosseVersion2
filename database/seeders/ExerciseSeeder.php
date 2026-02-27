@@ -7,6 +7,61 @@ use Illuminate\Database\Seeder;
 
 class ExerciseSeeder extends Seeder
 {
+    private const ALLOWED_MUSCLES = [
+        'Pectoraux (chef claviculaire)', 'Pectoraux (chef sternal)', 'Pectoraux (chef costal)',
+        'Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur',
+        'Triceps (chef long)', 'Triceps (chef latéral)', 'Triceps (chef médial)',
+        'Biceps (chef long)', 'Biceps (chef court)',
+        'Avant-bras (fléchisseurs)', 'Avant-bras (extenseurs)', 'Brachial',
+        'Grand dorsal', 'Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)', 'Rhomboïdes',
+        'Érecteurs spinaux',
+        'Quadriceps (droit fémoral)', 'Quadriceps (vaste latéral)', 'Quadriceps (vaste médial)',
+        'Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)',
+        'Grand fessier', 'Moyen fessier', 'Petit fessier',
+        'Adducteurs (long)', 'Adducteurs (court)', 'Gracile', 'Abducteurs',
+        'Gastrocnémien (chef médial)', 'Gastrocnémien (chef latéral)', 'Soléaire',
+        'Abdominaux (droit)', 'Obliques (internes)', 'Obliques (externes)', 'Transverse',
+        'Core (stabilisateurs)',
+    ];
+
+    private const MUSCLE_ALIASES = [
+        // Groupes -> sous-muscles détaillés
+        'Pectoraux' => ['Pectoraux (chef claviculaire)', 'Pectoraux (chef sternal)', 'Pectoraux (chef costal)'],
+        'Épaules' => ['Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur'],
+        'Epaules' => ['Deltoïde antérieur', 'Deltoïde médian', 'Deltoïde postérieur'],
+        'Triceps' => ['Triceps (chef long)', 'Triceps (chef latéral)', 'Triceps (chef médial)'],
+        'Biceps' => ['Biceps (chef long)', 'Biceps (chef court)'],
+        'Avant-bras' => ['Avant-bras (fléchisseurs)', 'Avant-bras (extenseurs)', 'Brachial'],
+        'Dos' => ['Grand dorsal'],
+        'Dorsaux' => ['Grand dorsal'],
+        'Trapèze' => ['Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)'],
+        'Trapeze' => ['Trapèze (supérieur)', 'Trapèze (moyen)', 'Trapèze (inférieur)'],
+        'Quadriceps' => ['Quadriceps (droit fémoral)', 'Quadriceps (vaste latéral)', 'Quadriceps (vaste médial)'],
+        'Ischios' => ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+        'Ischios-jambiers' => ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+        'Ischio-jambiers' => ['Ischio-jambiers (biceps fémoral)', 'Ischio-jambiers (semi-tendineux)', 'Ischio-jambiers (semi-membraneux)'],
+        'Fessiers' => ['Grand fessier', 'Moyen fessier', 'Petit fessier'],
+        'Adducteurs' => ['Adducteurs (long)', 'Adducteurs (court)', 'Gracile'],
+        'Mollets' => ['Gastrocnémien (chef médial)', 'Gastrocnémien (chef latéral)', 'Soléaire'],
+        'Abdominaux' => ['Abdominaux (droit)', 'Obliques (internes)', 'Obliques (externes)', 'Transverse'],
+        'Core' => ['Core (stabilisateurs)'],
+
+        // Noms legacy utilisés ailleurs dans le projet
+        'Épaules antérieures' => ['Deltoïde antérieur'],
+        'Épaules médianes' => ['Deltoïde médian'],
+        'Épaules postérieures' => ['Deltoïde postérieur'],
+        'Epaules anterieures' => ['Deltoïde antérieur'],
+        'Epaules medianes' => ['Deltoïde médian'],
+        'Epaules posterieures' => ['Deltoïde postérieur'],
+        'Pectoraux hauts' => ['Pectoraux (chef claviculaire)'],
+        'Pectoraux bas' => ['Pectoraux (chef costal)'],
+        'Pectoraux internes' => ['Pectoraux (chef sternal)'],
+        'Triceps longs' => ['Triceps (chef long)'],
+        'Biceps longs' => ['Biceps (chef long)'],
+        'Fléchisseurs' => ['Avant-bras (fléchisseurs)'],
+        'Obliques' => ['Obliques (internes)', 'Obliques (externes)'],
+    ];
+
     public function run(): void
     {
         // Nomenclature musculaire précise (sous-muscles anatomiques)
@@ -332,10 +387,36 @@ class ExerciseSeeder extends Seeder
         ];
 
         foreach ($exercises as $exercise) {
+            $muscles = $this->normalizeMuscles($exercise['muscles'] ?? []);
             Exercise::updateOrCreate(
                 ['name' => $exercise['name'], 'is_global' => true],
-                array_merge($exercise, ['is_global' => true, 'user_id' => null])
+                array_merge($exercise, [
+                    'muscles' => $muscles,
+                    'is_global' => true,
+                    'user_id' => null,
+                ])
             );
         }
+    }
+
+    private function normalizeMuscles(array $muscles): array
+    {
+        $normalized = [];
+
+        foreach ($muscles as $muscle) {
+            $name = trim((string) $muscle);
+            if ($name === '') {
+                continue;
+            }
+
+            $expanded = self::MUSCLE_ALIASES[$name] ?? [$name];
+            foreach ($expanded as $item) {
+                if (in_array($item, self::ALLOWED_MUSCLES, true)) {
+                    $normalized[] = $item;
+                }
+            }
+        }
+
+        return array_values(array_unique($normalized));
     }
 }
