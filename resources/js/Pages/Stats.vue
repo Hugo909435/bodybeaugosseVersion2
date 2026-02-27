@@ -302,18 +302,34 @@ const expandedDistribution = computed(() => {
 });
 
 const pieSegments = computed(() => {
-    const data  = muscleViewMode.value === 'group'
+    const worked = muscleViewMode.value === 'group'
         ? groupedPieData.value.slice(0, 8)
         : expandedDistribution.value;
-    const total = data.reduce((s, d) => s + d.volume, 0);
-    if (!total) return [];
-    let angle = -90;
-    return data.map((d, i) => {
-        const span = (d.volume / total) * 360;
-        const path = arcDonut(50, 50, 42, 24, angle, angle + span - 0.5);
-        angle += span;
-        return { ...d, path, color: PIE_COLORS[i % PIE_COLORS.length] };
-    });
+    const total = worked.reduce((s, d) => s + d.volume, 0);
+
+    // Muscles à 0% : tous ceux du filtre actif qui n'ont pas de volume
+    // (uniquement quand un filtre est sélectionné, sinon la liste serait trop longue)
+    const workedNames = new Set(worked.map(d => d.muscle));
+    const zeroItems = muscleFilter.value.size > 0
+        ? (muscleViewMode.value === 'group'
+            ? [...filteredGroupNames.value].filter(g => !workedNames.has(g))
+            : [...filteredSubMuscles.value].filter(m => !workedNames.has(m))
+          ).map(name => ({ muscle: name, volume: 0, percentage: 0 }))
+        : [];
+
+    if (!total && !zeroItems.length) return [];
+
+    let angle  = -90;
+    let colIdx = 0;
+    return [
+        ...worked.map(d => {
+            const span = (d.volume / total) * 360;
+            const path = arcDonut(50, 50, 42, 24, angle, angle + span - 0.5);
+            angle += span;
+            return { ...d, path, color: PIE_COLORS[colIdx++ % PIE_COLORS.length] };
+        }),
+        ...zeroItems.map(d => ({ ...d, path: null, color: '#2a2a2a' })),
+    ];
 });
 
 // ── Muscles négligés (mode Détaillé) ──────────────────────────
@@ -660,20 +676,23 @@ function pctDelta() {
                     <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:14px;">Répartition musculaire</div>
                     <div v-if="!pieSegments.length" style="color:#444;font-size:0.78rem;">Aucune donnée (ajoute des muscles à tes exercices).</div>
                     <div v-else style="display:flex;align-items:flex-start;gap:16px;">
-                        <!-- Donut SVG -->
+                        <!-- Donut SVG (seulement les segments > 0%) -->
                         <svg viewBox="0 0 100 100" style="width:120px;height:120px;flex-shrink:0;">
                             <path v-for="seg in pieSegments" :key="seg.muscle"
+                                  v-if="seg.volume > 0"
                                   :d="seg.path" :fill="seg.color"/>
                             <circle cx="50" cy="50" r="22" fill="#161616"/>
                         </svg>
-                        <!-- Légende -->
+                        <!-- Légende (tous les muscles du filtre, y compris 0%) -->
                         <div style="flex:1;display:flex;flex-direction:column;gap:7px;min-width:0;max-height:200px;overflow-y:auto;">
                             <div v-for="seg in pieSegments" :key="seg.muscle"
                                  style="display:flex;align-items:center;gap:8px;">
                                 <div style="width:8px;height:8px;border-radius:2px;flex-shrink:0;"
                                      :style="`background:${seg.color}`"></div>
-                                <span style="font-size:0.75rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ seg.muscle }}</span>
-                                <span style="font-size:0.72rem;color:#555;flex-shrink:0;">{{ seg.percentage }}%</span>
+                                <span style="font-size:0.75rem;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                                      :style="seg.volume === 0 ? 'color:#444;' : ''">{{ seg.muscle }}</span>
+                                <span style="font-size:0.72rem;flex-shrink:0;"
+                                      :style="seg.volume === 0 ? 'color:#333;' : 'color:#555;'">{{ seg.percentage }}%</span>
                             </div>
                         </div>
                     </div>
