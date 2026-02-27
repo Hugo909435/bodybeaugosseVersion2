@@ -65,6 +65,8 @@ const backRef  = ref(null);
 let frontHL = null;
 let backHL  = null;
 
+const DEFAULT_HEAT_COLORS = ['#ffaaaa', '#ff5555', '#dd1111', '#990000', '#550000'];
+
 function buildExerciseData() {
     return Object.entries(props.muscleIntensity).map(([muscle, frequency]) => ({
         name: muscle,
@@ -77,7 +79,7 @@ onMounted(() => {
     const data = buildExerciseData();
 
     const colors = props.highlightedColors
-        ?? (props.flat ? Array(5).fill(props.flatColor) : ['#ffaaaa','#ff5555','#dd1111','#990000','#550000']);
+        ?? (props.flat ? Array(5).fill(props.flatColor) : DEFAULT_HEAT_COLORS);
 
     const commonOpts = {
         data,
@@ -93,7 +95,7 @@ onMounted(() => {
 watch(() => props.muscleIntensity, () => {
     const data = buildExerciseData();
     const colors = props.highlightedColors
-        ?? (props.flat ? Array(5).fill(props.flatColor) : ['#ffaaaa','#ff5555','#dd1111','#990000','#550000']);
+        ?? (props.flat ? Array(5).fill(props.flatColor) : DEFAULT_HEAT_COLORS);
     frontHL?.update({ data, highlightedColors: colors });
     backHL?.update({ data, highlightedColors: colors });
 }, { deep: true });
@@ -119,7 +121,7 @@ onUnmounted(() => {
     <!-- Légende intensité (masquée en mode flat) -->
     <div v-if="!flat" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;">
         <span style="font-size:0.5rem;color:#555;text-transform:uppercase;letter-spacing:1px;">Intensité</span>
-        <div v-for="(color, i) in (highlightedColors ?? ['#ffaaaa','#ff5555','#dd1111','#990000','#550000'])" :key="i"
+        <div v-for="(color, i) in (highlightedColors ?? DEFAULT_HEAT_COLORS)" :key="i"
              :style="`width:14px;height:8px;border-radius:2px;background:${color}`"/>
     </div>
 </template>
