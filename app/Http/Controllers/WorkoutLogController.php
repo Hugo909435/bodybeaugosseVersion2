@@ -236,6 +236,10 @@ class WorkoutLogController extends Controller
             ->flatMap(fn ($ex) => $ex->exercise?->muscles ?? [])
             ->unique()->filter()->values()->all();
 
+        $musclesByExercise = $log->exercises->mapWithKeys(fn ($ex) => [
+            $ex->exercise_id => $ex->exercise?->muscles ?? [],
+        ]);
+
         // ── PRs ───────────────────────────────────────────────
         $exerciseIds  = $log->exercises->pluck('exercise_id')->unique()->filter()->values()->toArray();
 
@@ -280,6 +284,7 @@ class WorkoutLogController extends Controller
             'totalVolume'       => round($totalVolume, 1),
             'completedSets'     => $completedSets,
             'muscles'           => $muscles,
+            'musclesByExercise' => $musclesByExercise,
             'personalRecords'   => $personalRecords,
         ]);
     }

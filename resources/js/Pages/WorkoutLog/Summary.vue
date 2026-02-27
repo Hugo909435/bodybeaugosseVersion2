@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import BodyMap from '@/Components/BodyMap.vue';
 
 const props = defineProps({
     log:               Object,
@@ -11,7 +12,21 @@ const props = defineProps({
     totalVolume:       Number,
     completedSets:     Number,
     muscles:           Array,
+    musclesByExercise: Object,
     personalRecords:   Array,
+});
+
+// Même logique que Active.vue : nb d'exercices distincts par muscle (séries faites)
+const muscleIntensity = computed(() => {
+    const result = {};
+    for (const ex of props.log.exercises ?? []) {
+        const doneSets = (ex.sets ?? []).filter(s => s.done).length;
+        if (!doneSets) continue;
+        for (const muscle of props.musclesByExercise?.[ex.exercise_id] ?? []) {
+            result[muscle] = (result[muscle] ?? 0) + 1;
+        }
+    }
+    return result;
 });
 
 const sessionColor = computed(() => props.log.session?.color ?? '#00C97A');
@@ -125,7 +140,8 @@ const sessionDate = computed(() => {
                 Muscles travaillés
             </div>
             <div style="background:#161616;border:1px solid #1e1e1e;border-radius:14px;padding:14px 16px;">
-                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <BodyMap :muscleIntensity="muscleIntensity" />
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
                     <span v-for="muscle in muscles" :key="muscle"
                           style="font-size:0.7rem;font-weight:600;padding:5px 13px;border-radius:50px;text-transform:uppercase;letter-spacing:0.8px;"
                           :style="`background:${sessionColor}18;color:${sessionColor};border:1px solid ${sessionColor}33;`">
