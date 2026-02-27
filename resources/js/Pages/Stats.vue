@@ -678,9 +678,9 @@ function pctDelta() {
                     <div v-else style="display:flex;align-items:flex-start;gap:16px;">
                         <!-- Donut SVG (seulement les segments > 0%) -->
                         <svg viewBox="0 0 100 100" style="width:120px;height:120px;flex-shrink:0;">
-                            <path v-for="seg in pieSegments" :key="seg.muscle"
-                                  v-if="seg.volume > 0"
-                                  :d="seg.path" :fill="seg.color"/>
+                            <template v-for="seg in pieSegments" :key="seg.muscle">
+                                <path v-if="seg.volume > 0" :d="seg.path" :fill="seg.color"/>
+                            </template>
                             <circle cx="50" cy="50" r="22" fill="#161616"/>
                         </svg>
                         <!-- Légende (tous les muscles du filtre, y compris 0%) -->
