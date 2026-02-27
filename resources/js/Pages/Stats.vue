@@ -410,9 +410,20 @@ const bodyMapMuscles = computed(() => {
     const data = props.muscleDistribution ?? [];
     if (!data.length) return {};
 
-    const gv     = groupVolumes(data);
-    const maxVol = Math.max(...Object.values(gv), 0);
-    if (!maxVol) return {};
+    const gv      = groupVolumes(data);
+    const volumes = Object.values(gv).filter(v => v > 0);
+    if (!volumes.length) return {};
+
+    const maxVol = Math.max(...volumes);
+    const minVol = Math.min(...volumes);
+    const range  = maxVol - minVol;
+
+    // Normalisation min-max : le groupe le plus travaillé = 5, le moins travaillé = 1.
+    // Évite que Math.ceil arrondisse tout vers le haut quand les volumes sont proches.
+    function toIntensity(vol) {
+        if (range === 0) return 5; // un seul groupe ou tous égaux → max
+        return Math.max(1, Math.min(5, Math.ceil(((vol - minVol) / range) * 5)));
+    }
 
     const worked = workedSubmusclesSet(data);
 
@@ -422,9 +433,7 @@ const bodyMapMuscles = computed(() => {
         const vol = gv[group];
         if (!vol) continue;
 
-        const intensity = Math.max(1, Math.ceil((vol / maxVol) * 5));
-        // N'allume que les sous-muscles réellement travaillés (gère les groupes cross-zone
-        // comme "Avant-bras" dont Brachial → zone BICEPS et fléchisseurs → zone FOREARM)
+        const intensity = toIntensity(vol);
         for (const m of muscles) {
             if (worked.has(m)) result[m] = intensity;
         }
