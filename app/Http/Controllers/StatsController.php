@@ -134,26 +134,32 @@ class StatsController extends Controller
             'percentage' => $totalSets > 0 ? round($count / $totalSets * 100, 1) : 0,
         ])->values();
 
-        // ── Comparaison ce mois vs mois dernier ──────────────────
-        $thisStart = $now->copy()->startOfMonth();
-        $lastStart = $now->copy()->subMonth()->startOfMonth();
-        $lastEnd   = $now->copy()->subMonth()->endOfMonth();
-        $compData  = [];
-        foreach ($logs as $log) {
-            $isThis = $log->started_at->gte($thisStart);
-            $isLast = $log->started_at->between($lastStart, $lastEnd);
-            if (!$isThis && !$isLast) continue;
-            foreach ($log->exercises as $ex) {
-                $id = $ex->exercise_id;
-                if (!isset($compData[$id])) {
-                    $compData[$id] = ['exercise_id' => $id, 'name' => $ex->exercise_name, 'current' => 0, 'previous' => 0];
+        // ── Comparaison : semaine / mois / année ─────────────────
+        $periods = [
+            'week'  => [$now->copy()->startOfWeek(),  $now->copy()->subWeek()->startOfWeek(),  $now->copy()->subWeek()->endOfWeek()],
+            'month' => [$now->copy()->startOfMonth(), $now->copy()->subMonth()->startOfMonth(), $now->copy()->subMonth()->endOfMonth()],
+            'year'  => [$now->copy()->startOfYear(),  $now->copy()->subYear()->startOfYear(),   $now->copy()->subYear()->endOfYear()],
+        ];
+        $compData = [];
+        foreach ($periods as $key => [$thisStart, $lastStart, $lastEnd]) {
+            $rows = [];
+            foreach ($logs as $log) {
+                $isThis = $log->started_at->gte($thisStart);
+                $isLast = $log->started_at->between($lastStart, $lastEnd);
+                if (!$isThis && !$isLast) continue;
+                foreach ($log->exercises as $ex) {
+                    $id = $ex->exercise_id;
+                    if (!isset($rows[$id])) {
+                        $rows[$id] = ['exercise_id' => $id, 'name' => $ex->exercise_name, 'current' => 0, 'previous' => 0];
+                    }
+                    $vol = (int) $this->calcVolume(collect([$ex]));
+                    if ($isThis) $rows[$id]['current']  += $vol;
+                    if ($isLast) $rows[$id]['previous'] += $vol;
                 }
-                $vol = (int) $this->calcVolume(collect([$ex]));
-                if ($isThis) $compData[$id]['current']  += $vol;
-                if ($isLast) $compData[$id]['previous'] += $vol;
             }
+            usort($rows, fn($a, $b) => ($b['current'] + $b['previous']) <=> ($a['current'] + $a['previous']));
+            $compData[$key] = array_values($rows);
         }
-        usort($compData, fn($a, $b) => ($b['current'] + $b['previous']) <=> ($a['current'] + $a['previous']));
 
         // ── Suivi poids de corps ─────────────────────────────────
         $bodyWeights = BodyWeight::where('user_id', $userId)
@@ -179,7 +185,7 @@ class StatsController extends Controller
             'avgDuration'        => $avgDuration,
             'totalSessions'      => $totalSessions,
             'muscleDistribution' => $muscleDistribution,
-            'comparisonData'     => array_values($compData),
+            'comparisonData'     => $compData,
             'sessionHistory'     => $sessionHistory,
             'bodyWeights'        => $bodyWeights,
             'todayWeight'        => $todayWeight,

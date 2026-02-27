@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import BodyMap from '@/Components/BodyMap.vue';
@@ -13,7 +13,7 @@ const props = defineProps({
     avgDuration:        Number,
     totalSessions:      Number,
     muscleDistribution: Array,
-    comparisonData:     Array,
+    comparisonData:     Object, // { week: [], month: [], year: [] }
     sessionHistory:     Array,
     bodyWeights:        Array,
     todayWeight:        Number,
@@ -515,8 +515,20 @@ const unworkedBodyMapMuscles = computed(() => {
 });
 
 // ── Comparaison ───────────────────────────────────────────────
-const compareId = ref(props.comparisonData?.[0]?.exercise_id ?? null);
-const compareEx = computed(() => (props.comparisonData ?? []).find(d => d.exercise_id === compareId.value));
+const comparePeriod = ref('month'); // 'week' | 'month' | 'year'
+
+const PERIOD_LABELS = {
+    week:  { current: 'Cette semaine', previous: 'Semaine dernière', vs: 'vs semaine précédente' },
+    month: { current: 'Ce mois',       previous: 'Mois dernier',     vs: 'vs mois précédent'    },
+    year:  { current: 'Cette année',   previous: 'Année dernière',   vs: 'vs année précédente'  },
+};
+
+const currentCompData = computed(() => props.comparisonData?.[comparePeriod.value] ?? []);
+
+const compareId = ref(currentCompData.value[0]?.exercise_id ?? null);
+watch(comparePeriod, () => { compareId.value = currentCompData.value[0]?.exercise_id ?? null; });
+
+const compareEx  = computed(() => currentCompData.value.find(d => d.exercise_id === compareId.value));
 const compareMax = computed(() => Math.max(compareEx.value?.current ?? 0, compareEx.value?.previous ?? 0, 1));
 function pctDelta() {
     if (!compareEx.value) return null;
@@ -804,20 +816,28 @@ function pctDelta() {
                  ONGLET : COMPARER
             ═════════════════════════════════════════════════ -->
             <div v-if="tab === 'compare'">
-                <div style="margin-bottom:16px;">
-                    <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:#555;margin-bottom:4px;">Comparaison de périodes</div>
-                    <p style="font-size:0.78rem;color:#444;">Volume réalisé ce mois-ci vs le mois dernier.</p>
+
+                <!-- Sélecteur de période -->
+                <div style="display:flex;gap:6px;margin-bottom:16px;">
+                    <button v-for="p in ['week','month','year']" :key="p"
+                            @click="comparePeriod = p"
+                            style="flex:1;padding:8px 0;border-radius:50px;font-size:0.78rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="comparePeriod === p
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        {{ p === 'week' ? 'Semaine' : p === 'month' ? 'Mois' : 'Année' }}
+                    </button>
                 </div>
 
-                <div v-if="!comparisonData?.length" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:24px;text-align:center;">
-                    <p style="color:#444;font-size:0.82rem;">Pas encore assez de données pour comparer.</p>
+                <div v-if="!currentCompData.length" style="background:#161616;border:1px solid #1e1e1e;border-radius:16px;padding:24px;text-align:center;">
+                    <p style="color:#444;font-size:0.82rem;">Pas encore assez de données pour cette période.</p>
                 </div>
 
                 <template v-else>
                     <!-- Sélecteur exercice -->
                     <select v-model="compareId"
                             style="width:100%;background:#161616;border:1.5px solid #2a2a2a;border-radius:12px;padding:13px 14px;font-size:15px;color:#F0F0F0;margin-bottom:16px;outline:none;cursor:pointer;">
-                        <option v-for="d in comparisonData" :key="d.exercise_id" :value="d.exercise_id">{{ d.name }}</option>
+                        <option v-for="d in currentCompData" :key="d.exercise_id" :value="d.exercise_id">{{ d.name }}</option>
                     </select>
 
                     <!-- Comparaison barres -->
@@ -829,23 +849,23 @@ function pctDelta() {
                                   :style="(compareEx.current >= compareEx.previous) ? 'color:#00C97A' : 'color:#E8372A'">
                                 {{ pctDelta() }}
                             </span>
-                            <span style="font-size:0.72rem;color:#555;margin-left:6px;">vs mois précédent</span>
+                            <span style="font-size:0.72rem;color:#555;margin-left:6px;">{{ PERIOD_LABELS[comparePeriod].vs }}</span>
                         </div>
 
                         <!-- Barres côte à côte -->
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-                            <!-- Ce mois -->
+                            <!-- Période actuelle -->
                             <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
-                                <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#555;">{{ thisMonthLabel() }}</div>
+                                <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#555;">{{ PERIOD_LABELS[comparePeriod].current }}</div>
                                 <div style="width:100%;height:120px;background:#111;border-radius:8px;display:flex;align-items:flex-end;padding:4px;overflow:hidden;">
                                     <div style="width:100%;border-radius:6px;transition:height 0.6s;background:#00C97A;"
                                          :style="`height:${Math.round((compareEx.current/compareMax)*100)}%;min-height:${compareEx.current?4:0}px;`"></div>
                                 </div>
                                 <div style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:1px;color:#00C97A;">{{ fmtVol(compareEx.current) }}</div>
                             </div>
-                            <!-- Mois dernier -->
+                            <!-- Période précédente -->
                             <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
-                                <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#555;">{{ lastMonthLabel() }}</div>
+                                <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#555;">{{ PERIOD_LABELS[comparePeriod].previous }}</div>
                                 <div style="width:100%;height:120px;background:#111;border-radius:8px;display:flex;align-items:flex-end;padding:4px;overflow:hidden;">
                                     <div style="width:100%;border-radius:6px;transition:height 0.6s;background:#444;"
                                          :style="`height:${Math.round((compareEx.previous/compareMax)*100)}%;min-height:${compareEx.previous?4:0}px;`"></div>
@@ -857,8 +877,10 @@ function pctDelta() {
                         <!-- Détail texte -->
                         <div style="margin-top:14px;padding-top:12px;border-top:1px solid #1a1a1a;font-size:0.78rem;color:#555;text-align:center;line-height:1.6;">
                             <span style="color:#F0F0F0;">{{ compareEx.name }}</span> —
-                            <span style="color:#00C97A;">{{ fmtVol(compareEx.current) }}</span> ce mois vs
-                            <span style="color:#888;">{{ fmtVol(compareEx.previous) }}</span> le mois dernier
+                            <span style="color:#00C97A;">{{ fmtVol(compareEx.current) }}</span>
+                            {{ PERIOD_LABELS[comparePeriod].current.toLowerCase() }} vs
+                            <span style="color:#888;">{{ fmtVol(compareEx.previous) }}</span>
+                            {{ PERIOD_LABELS[comparePeriod].previous.toLowerCase() }}
                         </div>
                     </div>
                 </template>
