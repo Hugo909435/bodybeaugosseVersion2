@@ -8,6 +8,7 @@
         <meta name="apple-mobile-web-app-title" content="BBG">
         <meta name="theme-color" content="#0D0D0D">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="onesignal-app-id" content="{{ config('services.onesignal.app_id') }}">
 
         <link rel="manifest" href="/manifest.json">
         <link rel="apple-touch-icon" href="/assets/colored-logo.png">

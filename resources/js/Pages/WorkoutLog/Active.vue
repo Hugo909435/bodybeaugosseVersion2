@@ -113,6 +113,12 @@ function getCsrfToken() {
 }
 
 async function getOneSignalSubscriptionId() {
+    // La queue OneSignalDeferred garantit que le SDK est initialisé avant la lecture de l'id.
+    await new Promise((resolve) => {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push(() => resolve());
+    });
+
     for (let i = 0; i < 20; i++) {
         const id = window.OneSignal?.User?.PushSubscription?.id;
         if (id) return id;
@@ -154,8 +160,16 @@ async function scheduleServerPush(seconds) {
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },
             body:    JSON.stringify({ seconds, subscription_id: subscriptionId }),
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            console.error('[BBG] scheduleServerPush API error', err);
+            return;
+        }
         const data = await res.json();
+        if (!data.ok) {
+            console.error('[BBG] scheduleServerPush rejected', data);
+            return;
+        }
         pendingPushId.value = data.notification_id ?? null;
     } catch (e) {
         console.error('[BBG] scheduleServerPush FAIL', e?.message);
