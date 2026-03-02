@@ -154,7 +154,10 @@ async function scheduleServerPush(seconds) {
     if (localStorage.getItem('bbg_push_enabled') === 'false') return;
     try {
         const subscriptionId = await getOneSignalSubscriptionId();
-        if (!subscriptionId) return;
+        if (!subscriptionId) {
+            console.error('[BBG] Aucun subscription_id OneSignal. Vérifie permission + abonnement actif.');
+            return;
+        }
         const res = await fetch('/push/rest-timer', {
             method:  'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': getCsrfToken() },

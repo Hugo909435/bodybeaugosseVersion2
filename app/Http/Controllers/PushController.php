@@ -36,6 +36,7 @@ class PushController extends Controller
             'Content-Type'  => 'application/json',
         ])->post('https://onesignal.com/api/v1/notifications', [
             'app_id'                   => $appId,
+            'target_channel'           => 'push',
             'include_subscription_ids' => [$request->subscription_id],
             'headings'                 => ['en' => 'Finito la pause ! 🧌'],
             'contents'                 => ['en' => 'Ta récup est terminée 💪'],
@@ -43,21 +44,40 @@ class PushController extends Controller
         ]);
 
         if ($response->failed()) {
+            $oneSignalError = $response->json() ?? ['raw' => $response->body()];
+
             Log::error('[BBG] OneSignal restTimer failed', [
                 'status' => $response->status(),
-                'body' => $response->json() ?? $response->body(),
+                'body' => $oneSignalError,
             ]);
 
             return response()->json([
                 'ok' => false,
                 'error' => 'OneSignal request failed',
                 'status' => $response->status(),
+                'onesignal_error' => $oneSignalError,
+            ], 502);
+        }
+
+        $payload = $response->json() ?? [];
+        $notificationId = $payload['id'] ?? null;
+
+        if (!$notificationId) {
+            Log::error('[BBG] OneSignal restTimer missing notification id', [
+                'status' => $response->status(),
+                'body' => $payload,
+            ]);
+
+            return response()->json([
+                'ok' => false,
+                'error' => 'OneSignal no notification id returned',
+                'onesignal_error' => $payload,
             ], 502);
         }
 
         return response()->json([
             'ok'              => true,
-            'notification_id' => $response->json()['id'] ?? null,
+            'notification_id' => $notificationId,
         ]);
     }
 
