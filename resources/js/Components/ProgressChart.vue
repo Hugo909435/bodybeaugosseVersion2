@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     data: { type: Array, default: () => [] },
@@ -10,26 +10,48 @@ const H     = 80;
 const PAD_X = 14;
 const PAD_Y = 14;
 
-// Poids max par séance, ordre chronologique
-const points = computed(() => {
+const mode = ref('all'); // 'max' | 'all'
+
+// Poids max par séance
+const pointsMax = computed(() => {
     return [...props.data]
         .reverse()
         .filter(entry => entry.sets?.some(s => s.done && s.weight !== '' && s.weight != null))
         .map(entry => ({
-            date: entry.log?.started_at ?? '',
-            maxWeight: Math.max(
+            date:   entry.log?.started_at ?? '',
+            weight: Math.max(
                 ...entry.sets
                     .filter(s => s.done && s.weight !== '' && s.weight != null)
                     .map(s => parseFloat(s.weight))
             ),
+            label: null,
         }));
 });
+
+// Toutes les séries (une par set)
+const pointsAll = computed(() => {
+    const pts = [];
+    [...props.data].reverse().forEach(entry => {
+        const date = entry.log?.started_at ?? '';
+        (entry.sets ?? []).forEach(s => {
+            if (!s.done || s.weight === '' || s.weight == null) return;
+            pts.push({
+                date,
+                weight: parseFloat(s.weight),
+                reps:   s.reps ?? '',
+            });
+        });
+    });
+    return pts;
+});
+
+const points = computed(() => mode.value === 'all' ? pointsAll.value : pointsMax.value);
 
 const chartData = computed(() => {
     const pts = points.value;
     if (pts.length < 2) return null;
 
-    const weights = pts.map(p => p.maxWeight);
+    const weights = pts.map(p => p.weight);
     const minW    = Math.min(...weights);
     const maxW    = Math.max(...weights);
     const range   = maxW - minW || 1;
@@ -37,7 +59,7 @@ const chartData = computed(() => {
 
     const dots = pts.map((p, i) => {
         const x = Math.round(PAD_X + (i / (n - 1)) * (W - PAD_X * 2));
-        const y = Math.round(PAD_Y + (1 - (p.maxWeight - minW) / range) * (H - PAD_Y - 8));
+        const y = Math.round(PAD_Y + (1 - (p.weight - minW) / range) * (H - PAD_Y - 8));
         return { x, y, ...p };
     });
 
@@ -70,7 +92,24 @@ function fmtDate(dateStr) {
     <div v-else style="margin-bottom:4px;">
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span style="font-size:0.57rem;text-transform:uppercase;letter-spacing:1.5px;color:#444;">Progression poids max</span>
+            <!-- Toggle -->
+            <div style="display:flex;gap:4px;">
+                <button @click="mode = 'max'"
+                        style="font-size:0.55rem;padding:3px 7px;border-radius:6px;border:1px solid;cursor:pointer;transition:all 0.15s;text-transform:uppercase;letter-spacing:0.8px;"
+                        :style="mode === 'max'
+                            ? 'background:#00C97A;border-color:#00C97A;color:#000;font-weight:700;'
+                            : 'background:transparent;border-color:#1e3a26;color:#00C97A88;'">
+                    Poids max
+                </button>
+                <button @click="mode = 'all'"
+                        style="font-size:0.55rem;padding:3px 7px;border-radius:6px;border:1px solid;cursor:pointer;transition:all 0.15s;text-transform:uppercase;letter-spacing:0.8px;"
+                        :style="mode === 'all'
+                            ? 'background:#00C97A;border-color:#00C97A;color:#000;font-weight:700;'
+                            : 'background:transparent;border-color:#1e3a26;color:#00C97A88;'">
+                    Toutes les séries
+                </button>
+            </div>
+            <!-- Min / Max -->
             <div style="display:flex;gap:10px;">
                 <span style="font-size:0.62rem;color:#555;">
                     Min <span style="color:#888;font-weight:600;">{{ chartData.minW }} kg</span>
@@ -101,14 +140,14 @@ function fmtDate(dateStr) {
                       stroke-linejoin="round" stroke-linecap="round"/>
 
             <!-- Points -->
-            <circle v-for="d in chartData.dots" :key="d.date"
+            <circle v-for="(d, i) in chartData.dots" :key="i"
                     :cx="d.x" :cy="d.y" r="3"
                     fill="#00C97A" stroke="#111" stroke-width="2"/>
 
-            <!-- Valeur du dernier point -->
+            <!-- Label dernier point -->
             <text :x="chartData.last.x" :y="chartData.last.y - 7"
                   fill="#00C97A" font-size="9" font-weight="bold" text-anchor="middle">
-                {{ chartData.last.maxWeight }} kg
+                {{ chartData.last.weight }} kg<tspan v-if="mode === 'all' && chartData.last.reps"> × {{ chartData.last.reps }}</tspan>
             </text>
 
             <!-- Dates premier / dernier -->

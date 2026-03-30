@@ -114,8 +114,20 @@ class StatsController extends Controller
         ])->values();
 
         // ── Distribution musculaire (par séries faites) ─────────
-        $muscleCount = [];
+        $muscleCount    = [];
+        $muscleBySession = [];
         foreach ($logs as $log) {
+            $sessionId   = $log->session_id ?? 0;
+            $sessionName = $log->session?->name ?? '—';
+            $color       = $log->session?->color ?? '#888';
+            if (!isset($muscleBySession[$sessionId])) {
+                $muscleBySession[$sessionId] = [
+                    'session_id' => $sessionId,
+                    'name'       => $sessionName,
+                    'color'      => $color,
+                    'muscles'    => [],
+                ];
+            }
             foreach ($log->exercises as $ex) {
                 $muscles  = $ex->exercise?->muscles ?? [];
                 if (empty($muscles)) continue;
@@ -123,6 +135,7 @@ class StatsController extends Controller
                 if ($doneSets === 0) continue;
                 foreach ($muscles as $muscle) {
                     $muscleCount[$muscle] = ($muscleCount[$muscle] ?? 0) + $doneSets;
+                    $muscleBySession[$sessionId]['muscles'][$muscle] = ($muscleBySession[$sessionId]['muscles'][$muscle] ?? 0) + $doneSets;
                 }
             }
         }
@@ -134,11 +147,38 @@ class StatsController extends Controller
             'percentage' => $totalSets > 0 ? round($count / $totalSets * 100, 1) : 0,
         ])->values();
 
+        $muscleBySession = collect($muscleBySession)->map(function ($s) {
+            arsort($s['muscles']);
+            $s['muscles'] = collect($s['muscles'])->map(fn($volume, $muscle) => [
+                'muscle' => $muscle,
+                'volume' => $volume,
+            ])->values()->all();
+            return $s;
+        })->values();
+
         // ── Comparaison : semaine / mois / année ─────────────────
+        // La période "précédente" couvre le même nombre de jours écoulés que la période actuelle
+        // (ex : si on est mardi, on compare lun-mar cette semaine vs lun-mar la semaine dernière)
+        $daysIntoWeek  = $now->diffInDays($now->copy()->startOfWeek());
+        $daysIntoMonth = $now->day - 1;
+        $daysIntoYear  = $now->dayOfYear - 1;
+
         $periods = [
-            'week'  => [$now->copy()->startOfWeek(),  $now->copy()->subWeek()->startOfWeek(),  $now->copy()->subWeek()->endOfWeek()],
-            'month' => [$now->copy()->startOfMonth(), $now->copy()->subMonth()->startOfMonth(), $now->copy()->subMonth()->endOfMonth()],
-            'year'  => [$now->copy()->startOfYear(),  $now->copy()->subYear()->startOfYear(),   $now->copy()->subYear()->endOfYear()],
+            'week'  => [
+                $now->copy()->startOfWeek(),
+                $now->copy()->subWeek()->startOfWeek(),
+                $now->copy()->subWeek()->startOfWeek()->addDays($daysIntoWeek)->endOfDay(),
+            ],
+            'month' => [
+                $now->copy()->startOfMonth(),
+                $now->copy()->subMonth()->startOfMonth(),
+                $now->copy()->subMonth()->startOfMonth()->addDays($daysIntoMonth)->endOfDay(),
+            ],
+            'year'  => [
+                $now->copy()->startOfYear(),
+                $now->copy()->subYear()->startOfYear(),
+                $now->copy()->subYear()->startOfYear()->addDays($daysIntoYear)->endOfDay(),
+            ],
         ];
         $compData = [];
         foreach ($periods as $key => [$thisStart, $lastStart, $lastEnd]) {
@@ -185,6 +225,7 @@ class StatsController extends Controller
             'avgDuration'        => $avgDuration,
             'totalSessions'      => $totalSessions,
             'muscleDistribution' => $muscleDistribution,
+            'muscleBySession'    => $muscleBySession,
             'comparisonData'     => $compData,
             'sessionHistory'     => $sessionHistory,
             'bodyWeights'        => $bodyWeights,

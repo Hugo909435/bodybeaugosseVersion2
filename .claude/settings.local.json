@@ -6,7 +6,10 @@
       "Bash(cd:*)",
       "Bash(cd C:/Users/hugob/Desktop/BBG/bodybeaugosse && composer require minishlink/web-push 2>&1)",
       "Bash(cd C:/Users/hugob/Desktop/BBG/bodybeaugosse && php artisan migrate 2>&1)",
-      "Bash(head:*)"
+      "Bash(head:*)",
+      "Bash(xargs grep:*)",
+      "Bash(ls C:/Users/hbeignon/Desktop/bodybeaugosse/public/build/assets/*.js)",
+      "Bash(grep:*)"
     ]
   }
 }

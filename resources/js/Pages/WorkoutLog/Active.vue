@@ -239,8 +239,8 @@ function updateRestTimer() {
     }
 }
 
-function startRest() {
-    cancelServerPush();
+async function startRest() {
+    await cancelServerPush();
     clearInterval(restInterval);
     restEndTime = Date.now() + restDuration.value * 1000;
     restRemaining.value = restDuration.value;

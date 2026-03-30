@@ -13,6 +13,7 @@ const props = defineProps({
     avgDuration:        Number,
     totalSessions:      Number,
     muscleDistribution: Array,
+    muscleBySession:    Array,
     comparisonData:     Object, // { week: [], month: [], year: [] }
     sessionHistory:     Array,
     bodyWeights:        Array,
@@ -198,6 +199,32 @@ const MUSCLE_CATEGORIES = {
     'Core':     ['Abdominaux', 'Core'],
 };
 
+// ── Filtre par type de séance ──────────────────────────────────
+const sessionMuscleFilter = ref(new Set()); // Set vide = tout, sinon session_ids actifs
+
+function toggleSessionMuscleFilter(sessionId) {
+    const next = new Set(sessionMuscleFilter.value);
+    if (next.has(sessionId)) next.delete(sessionId);
+    else                     next.add(sessionId);
+    sessionMuscleFilter.value = next;
+}
+
+// Distribution active selon les séances sélectionnées
+const activeMuscleDistribution = computed(() => {
+    if (!sessionMuscleFilter.value.size) return props.muscleDistribution ?? [];
+    const agg = {};
+    for (const s of props.muscleBySession ?? []) {
+        if (!sessionMuscleFilter.value.has(s.session_id)) continue;
+        for (const d of s.muscles) {
+            agg[d.muscle] = (agg[d.muscle] ?? 0) + d.volume;
+        }
+    }
+    const total = Object.values(agg).reduce((sum, v) => sum + v, 0);
+    return Object.entries(agg)
+        .map(([muscle, volume]) => ({ muscle, volume, percentage: total > 0 ? Math.round(volume / total * 100) : 0 }))
+        .sort((a, b) => b.volume - a.volume);
+});
+
 const muscleFilter = ref(new Set()); // Set vide = tout, sinon catégories actives
 
 function toggleMuscleFilter(cat) {
@@ -247,7 +274,7 @@ const DB_TO_GROUP = {
 };
 
 const groupedPieData = computed(() => {
-    const raw = props.muscleDistribution ?? [];
+    const raw = activeMuscleDistribution.value;
     const agg = {};
     for (const d of raw) {
         const group = DB_TO_GROUP[d.muscle]
@@ -281,7 +308,7 @@ function arcDonut(cx, cy, ro, ri, a1, a2) {
 // Distribution expandée : anciens noms groupés → sous-muscles anatomiques (pour vue Détaillée)
 const expandedDistribution = computed(() => {
     const acc = {};
-    for (const d of props.muscleDistribution ?? []) {
+    for (const d of activeMuscleDistribution.value) {
         if (!d.muscle || !d.volume) continue;
         const subs = ALL_SUBMUSCLES_SET.has(d.muscle)
             ? [d.muscle]
@@ -363,7 +390,7 @@ function workedSubmusclesSet(distribution) {
 }
 
 const neglectedMuscles = computed(() => {
-    const raw      = props.muscleDistribution ?? [];
+    const raw      = activeMuscleDistribution.value;
     const worked   = workedSubmusclesSet(raw);
     // Sous-muscles non travaillés dans la catégorie filtrée seulement
     const unworked = ALL_SUBMUSCLES.filter(m =>
@@ -425,7 +452,7 @@ const bodyMapMuscles = computed(() => {
         return Math.max(1, Math.min(5, Math.ceil(((vol - minVol) / range) * 5)));
     }
 
-    const worked = workedSubmusclesSet(props.muscleDistribution ?? []);
+    const worked = workedSubmusclesSet(activeMuscleDistribution.value);
 
     const result = {};
     for (const { muscle: group, volume } of data) {
@@ -490,7 +517,7 @@ const SUBMUSCLE_ZONES = {
 // été travaillé ET si sa zone visuelle n'est pas déjà couverte par un autre groupe travaillé.
 // → Les deux SVGs sont mutuellement exclusifs : une zone ne peut pas être dans les deux.
 const unworkedBodyMapMuscles = computed(() => {
-    const worked = workedSubmusclesSet(props.muscleDistribution);
+    const worked = workedSubmusclesSet(activeMuscleDistribution.value);
 
     // Zones visuelles déjà couvertes par les sous-muscles travaillés
     const workedZones = new Set();
@@ -520,9 +547,9 @@ const unworkedBodyMapMuscles = computed(() => {
 const comparePeriod = ref('month'); // 'week' | 'month' | 'year'
 
 const PERIOD_LABELS = {
-    week:  { current: 'Cette semaine', previous: 'Semaine dernière', vs: 'vs semaine précédente' },
-    month: { current: 'Ce mois',       previous: 'Mois dernier',     vs: 'vs mois précédent'    },
-    year:  { current: 'Cette année',   previous: 'Année dernière',   vs: 'vs année précédente'  },
+    week:  { current: 'Cette semaine', previous: 'Sem. précédente (même période)', vs: 'vs même période sem. précédente' },
+    month: { current: 'Ce mois',       previous: 'Mois précédent (même période)',  vs: 'vs même période mois précédent'  },
+    year:  { current: 'Cette année',   previous: 'Année précédente (même période)', vs: 'vs même période année précédente' },
 };
 
 const currentCompData = computed(() => props.comparisonData?.[comparePeriod.value] ?? []);
@@ -667,6 +694,25 @@ function pctDelta() {
                  ONGLET : MUSCLES
             ═════════════════════════════════════════════════ -->
             <div v-if="tab === 'muscles'">
+
+                <!-- Filtre par type de séance -->
+                <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;padding-bottom:2px;">
+                    <button @click="sessionMuscleFilter = new Set()"
+                            style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="!sessionMuscleFilter.size
+                                ? 'background:#F0F0F0;border-color:#F0F0F0;color:#0D0D0D;'
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        Toutes
+                    </button>
+                    <button v-for="s in (muscleBySession ?? [])" :key="s.session_id"
+                            @click="toggleSessionMuscleFilter(s.session_id)"
+                            style="white-space:nowrap;padding:5px 13px;border-radius:50px;font-size:0.72rem;font-weight:600;cursor:pointer;border:1.5px solid;transition:all 0.18s;"
+                            :style="sessionMuscleFilter.has(s.session_id)
+                                ? `background:${s.color};border-color:${s.color};color:#fff;`
+                                : 'background:transparent;border-color:#222;color:#555;'">
+                        {{ s.name }}
+                    </button>
+                </div>
 
                 <!-- Toggle Groupe / Détaillé / Non travaillés -->
                 <div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;">
