@@ -73,21 +73,30 @@ class FriendController extends Controller
                 }
             }
 
-            // Comparer avec le max historique avant la semaine dernière
-            foreach ($weekMaxByEx as $exerciseId => $data) {
-                $previousMax = WorkoutLogExercise::where('exercise_id', $exerciseId)
+            // Comparer avec le max historique avant la semaine dernière (requête unique)
+            $allExerciseIds = array_keys($weekMaxByEx);
+            $previousMaxByEx = collect();
+
+            if (!empty($allExerciseIds)) {
+                $previousMaxByEx = WorkoutLogExercise::whereIn('exercise_id', $allExerciseIds)
                     ->whereHas('log', fn($q) => $q
                         ->where('user_id', $friend->id)
                         ->whereNotNull('finished_at')
                         ->where('started_at', '<', $lastWeekStart)
                     )
                     ->get()
-                    ->flatMap(fn($e) =>
-                        collect($e->sets)
-                            ->filter(fn($s) => ($s['done'] ?? false) && ($s['weight'] ?? '') !== '')
-                            ->map(fn($s) => (float) $s['weight'])
-                    )
-                    ->max();
+                    ->groupBy('exercise_id')
+                    ->map(fn($group) =>
+                        $group->flatMap(fn($e) =>
+                            collect($e->sets)
+                                ->filter(fn($s) => ($s['done'] ?? false) && ($s['weight'] ?? '') !== '')
+                                ->map(fn($s) => (float) $s['weight'])
+                        )->max()
+                    );
+            }
+
+            foreach ($weekMaxByEx as $exerciseId => $data) {
+                $previousMax = $previousMaxByEx->get($exerciseId);
 
                 if ($previousMax === null || $data['weight'] > $previousMax) {
                     $prs[] = [

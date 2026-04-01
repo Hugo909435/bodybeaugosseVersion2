@@ -9,7 +9,28 @@
       "Bash(head:*)",
       "Bash(xargs grep:*)",
       "Bash(ls C:/Users/hbeignon/Desktop/bodybeaugosse/public/build/assets/*.js)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(php artisan:*)",
+      "Bash(for f:*)",
+      "Bash(do php:*)",
+      "Bash(done)",
+      "Bash(do)",
+      "Bash(php -l \"$f\")",
+      "Bash(php -l app/Services/DailyScoreService.php)",
+      "Bash(php -l app/Http/Controllers/OverviewController.php)",
+      "Bash(php -l routes/web.php)",
+      "Bash(npm run:*)",
+      "Bash(php -l app/Console/Commands/RecalculateDailyScores.php)",
+      "Bash(php -l config/score.php)",
+      "Bash(php -l app/Models/BodyWeight.php)",
+      "Bash(php -l app/Models/Supplement.php)",
+      "Bash(php -l app/Models/SupplementLog.php)",
+      "Bash(php -l app/Http/Controllers/WorkoutLogController.php)",
+      "Bash(php -l app/Http/Controllers/FriendController.php)",
+      "Bash(php -l app/Http/Controllers/SupplementController.php)",
+      "Bash(php -l app/Http/Controllers/NutritionController.php)",
+      "Bash(php -l app/Http/Controllers/BodyController.php)",
+      "Bash(php -l app/Http/Controllers/HabitController.php)"
     ]
   }
 }

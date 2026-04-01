@@ -77,23 +77,36 @@ onUnmounted(() => {
 
         <!-- ── Top bar ─────────────────────────────────────── -->
         <header style="position:sticky;top:0;z-index:30;background:#161616;border-bottom:1px solid #2a2a2a;min-height:52px;display:flex;align-items:center;padding:0 16px;padding-top:env(safe-area-inset-top,0);justify-content:space-between;">
-            <Link href="/" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+            <Link href="/overview" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
                 <img src="/assets/colored-logo.png" alt="BBG" style="height:30px;width:auto;"/>
                 <span style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;color:#F0F0F0;letter-spacing:3px;">Body Beau Gosse</span>
             </Link>
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+                <Link href="/stats"
+                      style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2a2a2a;color:#888;text-decoration:none;"
+                      :style="$page.url.startsWith('/stats') ? 'color:#F0F0F0;border-color:#444;' : ''"
+                      title="Stats">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+                    </svg>
+                </Link>
+                <Link href="/friends"
+                      style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2a2a2a;color:#888;text-decoration:none;"
+                      :style="$page.url.startsWith('/friends') ? 'color:#F0F0F0;border-color:#444;' : ''"
+                      title="Amis">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </Link>
                 <Link href="/settings"
-                      style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2a2a2a;color:#888;text-decoration:none;transition:color 0.15s;"
+                      style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2a2a2a;color:#888;text-decoration:none;"
                       :style="$page.url.startsWith('/settings') ? 'color:#F0F0F0;border-color:#444;' : ''"
                       title="Paramètres">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="3"/>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                     </svg>
-                </Link>
-                <Link href="/logout" method="post" as="button"
-                      style="background:transparent;border:1px solid #2a2a2a;color:#888;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;">
-                    Quitter
                 </Link>
             </div>
         </header>
@@ -161,51 +174,51 @@ onUnmounted(() => {
         <!-- ── Bottom tab bar ──────────────────────────────── -->
         <nav style="position:fixed;bottom:0;left:0;right:0;z-index:30;background:#161616;border-top:1px solid #2a2a2a;display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px);">
 
+            <Link href="/overview"
+                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
+                  :style="$page.url.startsWith('/overview') ? 'color:#F0F0F0' : 'color:#444'">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                </svg>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Today</span>
+            </Link>
+
+            <Link href="/nutrition"
+                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
+                  :style="$page.url.startsWith('/nutrition') || $page.url.startsWith('/meals') ? 'color:#F0F0F0' : 'color:#444'">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M5 8h11v9a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V8z"/><line x1="10" y1="3" x2="10" y2="8"/><line x1="14" y1="3" x2="14" y2="8"/>
+                </svg>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Nutri</span>
+            </Link>
+
+            <Link href="/body"
+                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
+                  :style="$page.url.startsWith('/body') ? 'color:#F0F0F0' : 'color:#444'">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="5" r="2"/><path d="M12 7v6"/><path d="M9 22l3-7 3 7"/><path d="M9 13H7l-2 3"/><path d="M15 13h2l2 3"/>
+                </svg>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Corps</span>
+            </Link>
+
+            <Link href="/habits"
+                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
+                  :style="$page.url.startsWith('/habits') ? 'color:#F0F0F0' : 'color:#444'">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                </svg>
+                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Habits</span>
+            </Link>
+
             <Link href="/"
                   style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url === '/' ? 'color:#F0F0F0' : 'color:#444'">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
-                </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Accueil</span>
-            </Link>
-
-            <Link href="/stats"
-                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/stats') ? 'color:#F0F0F0' : 'color:#444'">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
-                </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Stats</span>
-            </Link>
-
-            <Link href="/sessions/create"
-                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/sessions') ? 'color:#F0F0F0' : 'color:#444'">
+                  :style="$page.url === '/' || $page.url.startsWith('/sessions') || $page.url.startsWith('/workout-logs') || $page.url.startsWith('/planning') ? 'color:#F0F0F0' : 'color:#444'">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>
                 </svg>
                 <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Séances</span>
             </Link>
 
-            <Link href="/exercises"
-                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/exercises') ? 'color:#F0F0F0' : 'color:#444'">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-                </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Exercices</span>
-            </Link>
-
-            <Link href="/friends"
-                  style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;gap:3px;padding:10px 0;transition:color 0.15s;min-width:0;"
-                  :style="$page.url.startsWith('/friends') ? 'color:#F0F0F0' : 'color:#444'">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                </svg>
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:0.6px;font-weight:600;">Amis</span>
-            </Link>
         </nav>
 
     </div>

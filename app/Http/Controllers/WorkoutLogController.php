@@ -148,24 +148,28 @@ class WorkoutLogController extends Controller
 
     private function computeCoachHints(WorkoutLog $log): array
     {
-        $hints = [];
+        $hints       = [];
+        $exerciseIds = $log->exercises->pluck('exercise_id')->unique()->toArray();
+
+        if (empty($exerciseIds)) return $hints;
+
+        // Charge l'historique de tous les exercices en une seule requête
+        $allHistory = WorkoutLogExercise::whereHas('log', fn ($q) =>
+            $q->where('user_id', $log->user_id)->whereNotNull('finished_at')
+        )
+        ->whereIn('exercise_id', $exerciseIds)
+        ->orderByDesc(
+            WorkoutLog::select('started_at')
+                ->whereColumn('workout_logs.id', 'workout_log_exercises.workout_log_id')
+                ->limit(1)
+        )
+        ->get()
+        ->groupBy('exercise_id');
 
         foreach ($log->exercises as $ex) {
-            // Récupère toutes les occurrences passées de cet exercice (séances terminées)
-            $all = WorkoutLogExercise::whereHas('log', fn ($q) =>
-                $q->where('user_id', $log->user_id)->whereNotNull('finished_at')
-            )
-            ->where('exercise_id', $ex->exercise_id)
-            ->orderByDesc(
-                WorkoutLog::select('started_at')
-                    ->whereColumn('workout_logs.id', 'workout_log_exercises.workout_log_id')
-                    ->limit(1)
-            )
-            ->get();
+            $history = $allHistory->get($ex->exercise_id, collect());
 
-            // Garde uniquement les séances où l'exercice a été réellement effectué
-            // (au moins une série validée avec un poids > 0)
-            $recent = $all->filter(fn ($e) =>
+            $recent = $history->filter(fn ($e) =>
                 collect($e->sets)
                     ->filter(fn ($s) => ($s['done'] ?? false) && (float)($s['weight'] ?? 0) > 0)
                     ->isNotEmpty()

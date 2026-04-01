@@ -12,4 +12,9 @@ class BodyWeight extends Model
         'recorded_on' => 'date',
         'weight'      => 'float',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }

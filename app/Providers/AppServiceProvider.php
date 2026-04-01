@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Meal;
+use App\Models\RecoveryLog;
+use App\Observers\MealObserver;
+use App\Observers\RecoveryLogObserver;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Meal::observe(MealObserver::class);
+        RecoveryLog::observe(RecoveryLogObserver::class);
     }
 }

@@ -14,15 +14,15 @@ class SupplementController extends Controller
     {
         $today = now()->toDateString();
 
+        // Charge les logs du jour en une seule requête (évite N+1)
         $supplements = Supplement::where('user_id', Auth::id())
+            ->with(['logs' => fn($q) => $q->where('taken_on', $today)])
             ->orderBy('created_at')
             ->get()
             ->map(fn($s) => [
-                'id'       => $s->id,
-                'name'     => $s->name,
-                'taken_today' => SupplementLog::where('supplement_id', $s->id)
-                    ->where('taken_on', $today)
-                    ->exists(),
+                'id'          => $s->id,
+                'name'        => $s->name,
+                'taken_today' => $s->logs->isNotEmpty(),
             ]);
 
         return Inertia::render('Supplements', [

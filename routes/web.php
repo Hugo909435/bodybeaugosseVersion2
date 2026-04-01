@@ -4,6 +4,11 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BodyWeightController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
+use App\Http\Controllers\BodyController;
+use App\Http\Controllers\HabitController;
+use App\Http\Controllers\MealController;
+use App\Http\Controllers\NutritionController;
+use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SupplementController;
@@ -101,11 +106,42 @@ Route::middleware('auth')->group(function () {
     Route::get('/workout-logs/{log}/summary', [WorkoutLogController::class, 'summary']);
     Route::get('/exercises/{exerciseId}/history', [WorkoutLogController::class, 'exerciseHistory']);
 
+    Route::get('/overview', [OverviewController::class, 'index']);
+
     Route::get('/settings', [SettingsController::class, 'index']);
     Route::post('/settings', [SettingsController::class, 'update']);
 
     Route::post('/push/rest-timer', [PushController::class, 'restTimer']);
     Route::post('/push/cancel',    [PushController::class, 'cancelTimer']);
+
+    // ─── Nutrition ──────────────────────────────────────────
+    Route::get('/nutrition',                         [NutritionController::class, 'today']);
+    Route::get('/nutrition/{date}',                  [NutritionController::class, 'show']);
+    Route::post('/nutrition/{date}/targets',         [NutritionController::class, 'updateTargets']);
+    Route::post('/meals',                            [MealController::class, 'store']);
+    Route::put('/meals/{meal}',                      [MealController::class, 'update']);
+    Route::delete('/meals/{meal}',                   [MealController::class, 'destroy']);
+    Route::post('/meals/{meal}/duplicate',           [MealController::class, 'duplicate']);
+
+    // ─── Corps & Récupération ────────────────────────────────
+    Route::get('/body',                              [BodyController::class, 'today']);
+    Route::get('/body/{date}',                       [BodyController::class, 'show']);
+    Route::post('/body/{date}/metric',               [BodyController::class, 'upsertMetric']);
+    Route::delete('/body/{date}/metric',             [BodyController::class, 'destroyMetric']);
+    Route::post('/body/{date}/recovery',             [BodyController::class, 'upsertRecovery']);
+    Route::delete('/body/{date}/recovery',           [BodyController::class, 'destroyRecovery']);
+
+    // ─── Habitudes ───────────────────────────────────────────
+    // Les routes fixes avant les routes paramétrées pour éviter les conflits
+    Route::post('/habits/log/check-all',             [HabitController::class, 'checkAll']);
+    Route::post('/habits/log/uncheck-all',           [HabitController::class, 'uncheckAll']);
+    Route::get('/habits',                            [HabitController::class, 'today']);
+    Route::get('/habits/{date}',                     [HabitController::class, 'show'])->where('date', '\d{4}-\d{2}-\d{2}');
+    Route::post('/habits',                           [HabitController::class, 'store']);
+    Route::put('/habits/{habit}',                    [HabitController::class, 'update']);
+    Route::delete('/habits/{habit}',                 [HabitController::class, 'destroy']);
+    Route::post('/habits/{habit}/active',            [HabitController::class, 'toggleActive']);
+    Route::post('/habits/{habit}/log',               [HabitController::class, 'toggleLog']);
 });
 
 // ─── Auth ──────────────────────────────────────────────────
