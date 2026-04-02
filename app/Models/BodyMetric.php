@@ -20,6 +20,9 @@ class BodyMetric extends Model
         'weight_kg',
         'body_fat_percentage',
         'muscle_percentage',
+        'source',
+        'synced_at',
+        'external_id',
     ];
 
     protected $casts = [
@@ -27,6 +30,7 @@ class BodyMetric extends Model
         'weight_kg'            => 'float',
         'body_fat_percentage'  => 'float',
         'muscle_percentage'    => 'float',
+        'synced_at'            => 'datetime',
     ];
 
     // ─── Relations ───────────────────────────────────────────────────────────

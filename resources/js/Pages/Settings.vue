@@ -1,10 +1,11 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { useForm, Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
 const props = defineProps({
-    user: Object,
+    user:     Object,
+    withings: Object,
 });
 
 const coachForm = useForm({});
@@ -168,6 +169,40 @@ async function requestPushPermission() {
                             {{ activating ? 'Activation…' : hasSubscription ? 'Réactiver' : pushPermission === 'denied' ? 'Autoriser dans les réglages' : 'Activer les notifications' }}
                         </button>
                     </div>
+                </div>
+            </div>
+
+            <!-- ── Withings ── -->
+            <div style="background:#161616;border-radius:16px;overflow:hidden;border:1px solid #1e1e1e;">
+
+                <div style="padding:18px 16px;display:flex;align-items:center;gap:14px;">
+                    <div :style="withings?.connected
+                        ? 'width:42px;height:42px;border-radius:12px;background:#0a1a16;border:1px solid #00C97A33;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;'
+                        : 'width:42px;height:42px;border-radius:12px;background:#1a1a1a;border:1px solid #2a2a2a;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;'">
+                        ⚖️
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:700;font-size:0.95rem;margin-bottom:4px;">Balance Withings</div>
+                        <div style="font-size:0.72rem;color:#666;line-height:1.5;">
+                            {{ withings?.connected
+                                ? 'Synchronise automatiquement le poids et la composition corporelle'
+                                : 'Connecte ta balance pour importer automatiquement tes mesures' }}
+                        </div>
+                    </div>
+                    <Link href="/withings"
+                          style="flex-shrink:0;padding:7px 14px;border-radius:10px;font-size:0.75rem;font-weight:600;text-decoration:none;white-space:nowrap;"
+                          :style="withings?.connected
+                            ? 'background:#0a1a16;border:1px solid #00C97A44;color:#00C97A;'
+                            : 'background:#00C97A;color:#fff;'">
+                        {{ withings?.connected ? 'Gérer' : 'Connecter' }}
+                    </Link>
+                </div>
+
+                <div style="padding:10px 16px 14px;border-top:1px solid #1a1a1a;">
+                    <span style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;"
+                          :style="withings?.connected ? 'color:#00C97A;' : 'color:#444;'">
+                        {{ withings?.connected ? '● Connecté' : '○ Non connecté' }}
+                    </span>
                 </div>
             </div>
 

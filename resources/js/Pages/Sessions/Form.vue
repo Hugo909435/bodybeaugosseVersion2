@@ -26,6 +26,8 @@ const COLORS = [
 
 function isTimeBased(val) { return /[sm]|min|sec/i.test(val ?? ''); }
 
+const exercisesLink = '/exercises';
+
 const selectedExercises = ref(
     props.session?.session_exercises?.map(se => ({
         exercise_id:  se.exercise_id,
@@ -109,7 +111,7 @@ function submit() {
     <AppLayout :user="user">
 
         <!-- ── Header ──────────────────────────────────────── -->
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
             <Link href="/"
                   style="background:#1e1e1e;border:1px solid #2a2a2a;color:#888;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:1.2rem;flex-shrink:0;">
                 ←
@@ -117,6 +119,10 @@ function submit() {
             <h1 style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:3px;line-height:1;">
                 {{ isEdit ? 'Modifier' : 'Nouvelle séance' }}
             </h1>
+            <Link :href="exercisesLink"
+                  style="margin-left:auto;border:1px solid #2a2a2a;background:#111;color:#00C97A;padding:8px 12px;border-radius:10px;font-size:0.85rem;text-decoration:none;white-space:nowrap;">
+                📚 Aller aux exercices
+            </Link>
         </div>
 
         <!-- ── Onglets ─────────────────────────────────────── -->

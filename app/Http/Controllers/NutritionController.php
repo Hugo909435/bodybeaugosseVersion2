@@ -22,13 +22,31 @@ class NutritionController extends Controller
         }
 
         $user = Auth::user();
-        $log  = DailyLog::firstOrCreate(['user_id' => $user->id, 'date' => $date]);
+        $log  = DailyLog::where('user_id', $user->id)->where('date', $date)->first();
 
-        $meals = $log->meals()
+        if (! $log) {
+            $last = DailyLog::where('user_id', $user->id)
+                ->where('date', '<', $date)
+                ->orderByDesc('date')
+                ->first();
+
+            $log = DailyLog::create([
+                'user_id'         => $user->id,
+                'date'            => $date,
+                'calories_target' => $last?->calories_target,
+                'protein_target'  => $last?->protein_target,
+                'carbs_target'    => $last?->carbs_target,
+                'fat_target'      => $last?->fat_target,
+                'water_target_ml' => $last?->water_target_ml,
+            ]);
+        }
+
+        $mealsQuery = $log->meals()
             ->orderByRaw("CASE WHEN eaten_at IS NULL THEN 1 ELSE 0 END")
             ->orderBy('eaten_at')
-            ->orderBy('id')
-            ->get()
+            ->orderBy('id');
+
+        $meals = $mealsQuery->get()
             ->map(fn($m) => [
                 'id'             => $m->id,
                 'name'           => $m->name,
@@ -40,6 +58,19 @@ class NutritionController extends Controller
                 'notes'          => $m->notes,
             ]);
 
+        if ($meals->count() > 0 && ($log->actual_calories === null || $log->actual_protein === null)) {
+            $log->syncNutritionFromMeals();
+            $log->refresh();
+        }
+
+        // Nombre de repas plaisir cette semaine (pour afficher l'état dans la vue)
+        $weekStart      = \Carbon\Carbon::parse($date)->startOfWeek()->toDateString();
+        $weekEnd        = \Carbon\Carbon::parse($date)->endOfWeek()->toDateString();
+        $weekCheatCount = DailyLog::where('user_id', $user->id)
+            ->where('cheat_meal', true)
+            ->whereBetween('date', [$weekStart, $weekEnd])
+            ->count();
+
         return Inertia::render('Nutrition/Index', [
             'date'  => $date,
             'log'   => [
@@ -50,12 +81,42 @@ class NutritionController extends Controller
                 'fat_target'      => $log->fat_target      !== null ? (float) $log->fat_target      : null,
                 'actual_calories' => (int)   ($log->actual_calories ?? 0),
                 'actual_protein'  => (float) ($log->actual_protein  ?? 0),
-                'actual_carbs'    => (float) ($log->actual_carbs    ?? 0),
-                'actual_fat'      => (float) ($log->actual_fat      ?? 0),
+                'actual_water_ml' => (int)   ($log->actual_water_ml ?? 0),
+                'water_target_ml' => $log->water_target_ml ? (int) $log->water_target_ml : null,
+                'cheat_meal'      => (bool)  $log->cheat_meal,
             ],
+            'week_cheat_count' => $weekCheatCount,
             'meals' => $meals,
             'user'  => $user,
         ]);
+    }
+
+    public function toggleCheatMeal(string $date)
+    {
+        if (! $this->isValidDate($date)) {
+            return redirect('/nutrition/' . now()->toDateString());
+        }
+
+        $log = DailyLog::firstOrCreate(['user_id' => Auth::id(), 'date' => $date]);
+        $log->update(['cheat_meal' => ! $log->cheat_meal]);
+
+        return redirect("/nutrition/{$date}");
+    }
+
+    public function updateWater(Request $request, string $date)
+    {
+        if (! $this->isValidDate($date)) {
+            return redirect('/nutrition/' . now()->toDateString());
+        }
+
+        $validated = $request->validate([
+            'actual_water_ml' => ['required', 'integer', 'min:0', 'max:9999'],
+        ]);
+
+        $log = DailyLog::firstOrCreate(['user_id' => Auth::id(), 'date' => $date]);
+        $log->update(['actual_water_ml' => $validated['actual_water_ml']]);
+
+        return redirect("/nutrition/{$date}");
     }
 
     public function updateTargets(Request $request, string $date)
@@ -69,6 +130,7 @@ class NutritionController extends Controller
             'protein_target'  => ['nullable', 'numeric', 'min:0', 'max:999'],
             'carbs_target'    => ['nullable', 'numeric', 'min:0', 'max:999'],
             'fat_target'      => ['nullable', 'numeric', 'min:0', 'max:999'],
+            'water_target_ml' => ['nullable', 'integer', 'min:0', 'max:9999'],
         ]);
 
         $log = DailyLog::firstOrCreate(['user_id' => Auth::id(), 'date' => $date]);

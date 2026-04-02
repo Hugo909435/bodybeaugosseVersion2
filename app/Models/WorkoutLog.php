@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class WorkoutLog extends Model
 {
-    protected $fillable = ['user_id', 'session_id', 'started_at', 'finished_at'];
+    protected $fillable = ['user_id', 'session_id', 'started_at', 'finished_at', 'rpe'];
 
     protected $casts = [
         'started_at'  => 'datetime',

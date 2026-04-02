@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DailyLog;
 use App\Models\RecoveryLog;
 use App\Models\User;
+use App\Models\Meal;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -20,7 +21,7 @@ class NutritionAggregationService
      */
     public function syncNutritionFromMeals(DailyLog $log): void
     {
-        $totals = $log->meals()
+        $totals = Meal::where('daily_log_id', $log->id)
             ->selectRaw('
                 COALESCE(SUM(total_calories), 0) as calories,
                 COALESCE(SUM(total_protein),  0) as protein,

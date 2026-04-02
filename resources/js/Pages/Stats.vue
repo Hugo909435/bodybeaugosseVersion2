@@ -32,6 +32,17 @@ function saveWeight() {
 function deleteWeight(id) {
     router.delete(`/body-weights/${id}`, { preserveScroll: true });
 }
+const deleteSessionPrompt = ref({ open: false, id: null });
+function openDeleteSession(id) { deleteSessionPrompt.value = { open: true, id }; }
+function cancelDeleteSession() { deleteSessionPrompt.value = { open: false, id: null }; }
+function confirmDeleteSession() {
+    const id = deleteSessionPrompt.value.id;
+    if (!id) return;
+    router.delete(`/workout-logs/${id}`, {
+        preserveScroll: true,
+        onFinish: () => deleteSessionPrompt.value = { open: false, id: null },
+    });
+}
 
 // SVG line chart (W×H viewport = 300×100)
 const CHART_W = 300;
@@ -1028,20 +1039,28 @@ function pctDelta() {
                                 </div>
 
                                 <!-- Nom séance -->
-                                <div style="flex:1;min-width:0;">
-                                    <div style="font-size:0.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                        {{ s.session }}
-                                    </div>
-                                    <div style="font-size:0.68rem;color:#555;margin-top:1px;">
-                                        {{ s.exercises }} exercice{{ s.exercises > 1 ? 's' : '' }}
-                                    </div>
+                            <div style="flex:1;min-width:0;">
+                                <div style="font-size:0.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                    {{ s.session }}
                                 </div>
+                                <div style="font-size:0.68rem;color:#555;margin-top:1px;">
+                                    {{ s.exercises }} exercice{{ s.exercises > 1 ? 's' : '' }}
+                                </div>
+                            </div>
 
-                                <!-- Durée -->
-                                <div v-if="s.duration" style="flex-shrink:0;text-align:right;">
-                                    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:1px;color:#00C97A;line-height:1;">
-                                        {{ s.duration }}
-                                    </div>
+                            <!-- Actions -->
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <button @click="openDeleteSession(s.id)"
+                                        style="background:none;border:1px solid #2a2a2a;color:#aa4444;padding:6px 8px;border-radius:10px;font-size:0.72rem;font-weight:700;cursor:pointer;">
+                                    Supprimer
+                                </button>
+                            </div>
+
+                            <!-- Durée -->
+                            <div v-if="s.duration" style="flex-shrink:0;text-align:right;">
+                                <div style="font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:1px;color:#00C97A;line-height:1;">
+                                    {{ s.duration }}
+                                </div>
                                     <div style="font-size:0.6rem;color:#444;text-transform:uppercase;letter-spacing:1px;">min</div>
                                 </div>
                             </div>
@@ -1217,9 +1236,31 @@ function pctDelta() {
                 </div>
 
             </div>
+        </div>
+        </Transition>
 
+        <!-- Pop-up confirmation suppression séance -->
+        <transition name="fade">
+            <div v-if="deleteSessionPrompt.open"
+                 style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;">
+                <div style="background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:18px;max-width:320px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.35);">
+                    <div style="font-weight:700;font-size:1rem;margin-bottom:6px;">Supprimer cette séance ?</div>
+                    <p style="font-size:0.85rem;color:#ccc;line-height:1.5;margin-bottom:14px;">
+                        Elle sera retirée de l'historique et des statistiques.
+                    </p>
+                    <div style="display:flex;gap:10px;justify-content:flex-end;">
+                        <button @click="cancelDeleteSession"
+                                style="background:transparent;border:1px solid #2a2a2a;color:#ccc;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer;">
+                            Annuler
+                        </button>
+                        <button @click="confirmDeleteSession"
+                                style="background:#3a1313;border:1px solid #5a1b1b;color:#ff7777;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer;">
+                            Supprimer
+                        </button>
+                    </div>
+                </div>
             </div>
-            </Transition>
+        </transition>
 
     </AppLayout>
 </template>

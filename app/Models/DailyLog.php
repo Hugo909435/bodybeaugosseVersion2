@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\Meal;
 
 class DailyLog extends Model
 {
@@ -29,6 +30,7 @@ class DailyLog extends Model
         'actual_steps',
         'actual_sleep_minutes',
         'training_day',
+        'cheat_meal',
         'notes',
     ];
 
@@ -41,6 +43,7 @@ class DailyLog extends Model
         'actual_carbs'     => 'float',
         'actual_fat'       => 'float',
         'training_day'     => 'boolean',
+        'cheat_meal'       => 'boolean',
     ];
 
     // ─── Relations ───────────────────────────────────────────────────────────
@@ -64,12 +67,12 @@ class DailyLog extends Model
      */
     public function syncNutritionFromMeals(): void
     {
-        $totals = $this->meals()
+        $totals = Meal::where('daily_log_id', $this->id)
             ->selectRaw('
-                SUM(total_calories) as cal,
-                SUM(total_protein)  as prot,
-                SUM(total_carbs)    as carbs,
-                SUM(total_fat)      as fat
+                COALESCE(SUM(total_calories), 0) as cal,
+                COALESCE(SUM(total_protein),  0) as prot,
+                COALESCE(SUM(total_carbs),    0) as carbs,
+                COALESCE(SUM(total_fat),      0) as fat
             ')
             ->first();
 

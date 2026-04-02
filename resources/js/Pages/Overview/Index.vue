@@ -1,5 +1,6 @@
-<script setup>
+﻿<script setup>
 import { computed } from 'vue';
+import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 
@@ -7,6 +8,7 @@ const props = defineProps({
     user:      Object,
     today:     String,
     score:     Object,   // { global, type, summary, nutrition, recovery, habit, training, activity, yesterday, avg7, avg30 }
+    meta:      Object,   // meta_json
     nutrition: Object,   // nullable
     activity:  Object,   // nullable
     sleep:     Object,   // { sleep_minutes, sleep_target }
@@ -14,6 +16,7 @@ const props = defineProps({
     habits:    Object,   // { total, done, points_earned, points_possible }
     workout:   Object,   // { today, last, week_count }
     weakness:  Object,   // nullable { key, label, score, message, href }
+    weaknesses: Object,  // map {key: { key,label,score,message,href }}
     trends:    Object,   // { scores[], weights[], sleep[] }
 });
 
@@ -74,6 +77,10 @@ const scoreDelta = computed(() => {
     return props.score.global - props.score.yesterday;
 });
 
+const trainingPct = computed(() => {
+    return props.score?.training ?? 0;
+});
+
 const todayLabel = computed(() => {
     const d = new Date(props.today + 'T12:00:00');
     return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -85,6 +92,27 @@ const calRestant = computed(() => {
     if (!props.nutrition?.calories_target) return null;
     return Math.max(0, props.nutrition.calories_target - (props.nutrition.calories_actual ?? 0));
 });
+
+const showWeightsInfo = ref(false);
+const weightsText = computed(() => {
+    const w = configWeights();
+    const total = w.training + w.nutrition + w.recovery + w.activity + w.habit || 100;
+    const pct = (v) => Math.round((v / total) * 100);
+    return {
+        training: pct(w.training),
+        nutrition: pct(w.nutrition),
+        recovery: pct(w.recovery),
+        activity: pct(w.activity),
+        habit: pct(w.habit),
+    };
+});
+
+function configWeights() {
+    const w = (props.score?.type === 'training_day')
+        ? { ... ( (globalThis?.window?.scoreWeightsTrainingDay) ?? { training:20, nutrition:30, recovery:15, activity:25, habit:10 } ) }
+        : { ... ( (globalThis?.window?.scoreWeightsRestDay) ?? { training:0, nutrition:30, recovery:30, activity:20, habit:20 } ) };
+    return w;
+}
 
 // ─── SVG Charts ───────────────────────────────────────────────────────────────
 
@@ -118,6 +146,18 @@ const chartWeight  = computed(() => buildChart(props.trends.weights));
 const chartSleep   = computed(() => buildChart(props.trends.sleep));
 
 const hasTrends = computed(() => chartScore.value || chartWeight.value || chartSleep.value);
+
+// Weakness selector
+const selectedWeaknessKey = ref(props.weakness?.key ?? (props.weaknesses ? Object.keys(props.weaknesses)[0] : null));
+const currentWeakness = computed(() => {
+    if (!props.weaknesses || !selectedWeaknessKey.value) return props.weakness;
+    return props.weaknesses[selectedWeaknessKey.value] ?? props.weakness;
+});
+
+// Détail training
+const showTrainingDetail = ref(false);
+const trainingDetail = computed(() => props.meta?.details?.training ?? null);
+const showTrainingHelp = ref(false);
 </script>
 
 <template>
@@ -172,40 +212,139 @@ const hasTrends = computed(() => chartScore.value || chartWeight.value || chartS
                 </div>
             </div>
 
-            <!-- Barre de progression globale -->
-            <div style="background:#1A1A1A;border-radius:6px;height:5px;margin-bottom:16px;overflow:hidden;">
-                <div :style="`width:${score.global ?? 0}%;height:100%;background:${scoreColor(score.global)};border-radius:6px;transition:width 0.6s ease;`"></div>
+            <!-- Barre de progression globale + info -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                <div style="flex:1;background:#1A1A1A;border-radius:6px;height:5px;overflow:hidden;">
+                    <div :style="`width:${score.global ?? 0}%;height:100%;background:${scoreColor(score.global)};border-radius:6px;transition:width 0.6s ease;`"></div>
+                </div>
+                <button @click="showWeightsInfo = true"
+                        style="background:transparent;border:1px solid #2a2a2a;color:#777;width:34px;height:34px;border-radius:50%;cursor:pointer;font-weight:800;display:flex;align-items:center;justify-content:center;">
+                    i
+                </button>
             </div>
 
-            <!-- 5 sous-scores -->
-            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:14px;">
-                <div v-for="item in [
-                    { key:'training',  label:'Train.', val: score.training },
-                    { key:'nutrition', label:'Nutri.',  val: score.nutrition },
-                    { key:'recovery',  label:'Sommeil', val: score.recovery },
-                    { key:'activity',  label:'Activité',val: score.activity },
-                    { key:'habit',     label:'Habits',  val: score.habit },
-                ]" :key="item.key"
-                     :style="`background:#111;border-radius:8px;padding:7px 5px;text-align:center;border:1px solid ${weakness && weakness.key === item.key ? scoreColor(item.val) + '55' : '#1E1E1E'};`">
-                    <div style="font-size:0.5rem;color:#555;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px;">{{ item.label }}</div>
-                    <div :style="`font-family:'Bebas Neue',sans-serif;font-size:1.15rem;letter-spacing:1px;color:${scoreColor(item.val)};`">
-                        {{ item.val ?? '—' }}
+            <!-- 5 sous-scores + info poids -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex:1;">
+                    <div v-for="item in [
+                        { key:'training',  label:'Train.', val: trainingPct },
+                        { key:'nutrition', label:'Nutri.',  val: score.nutrition },
+                        { key:'recovery',  label:'Sommeil', val: score.recovery },
+                        { key:'activity',  label:'Activité',val: score.activity },
+                        { key:'habit',     label:'Habits',  val: score.habit },
+                    ]" :key="item.key"
+                         @click="selectedWeaknessKey = item.key"
+                         :style="`background:#111;border-radius:8px;padding:7px 5px;text-align:center;border:1px solid ${(currentWeakness && currentWeakness.key === item.key) ? scoreColor(item.val) + '55' : '#1E1E1E'};cursor:pointer;position:relative;`">
+                        <div style="font-size:0.5rem;color:#555;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px;">{{ item.label }}</div>
+                        <div :style="`font-family:'Bebas Neue',sans-serif;font-size:1.15rem;letter-spacing:1px;color:${scoreColor(item.val)};`">
+                            {{ item.val ?? '—' }}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Alerte point faible -->
-            <div v-if="weakness"
-                 style="display:flex;align-items:flex-start;gap:10px;background:#0D0D0D;border:1px solid #FF440033;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;">
-                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-                </svg>
-                <div style="flex:1;min-width:0;">
-                    <span style="font-size:0.62rem;color:#FF9500;text-transform:uppercase;letter-spacing:1px;font-weight:700;">À améliorer · {{ weakness.label }}</span>
-                    <p style="font-size:0.75rem;color:#999;margin-top:3px;line-height:1.4;">{{ weakness.message }}</p>
-                </div>
-                <Link :href="weakness.href" style="font-size:0.62rem;color:#FF9500;text-decoration:none;flex-shrink:0;margin-top:1px;">→</Link>
+            <!-- Détail training: bouton sous la grille -->
+            <div v-if="props.meta?.details?.training && selectedWeaknessKey === 'training'"
+                 style="display:flex;justify-content:flex-start;margin-bottom:12px;">
+                <button @click="showTrainingDetail = true"
+                        style="border:1px solid #2a2a2a;background:#111;color:#888;padding:6px 10px;border-radius:8px;font-size:0.75rem;cursor:pointer;letter-spacing:0.3px;">
+                    Détails entraînement
+                </button>
             </div>
+
+            <!-- Alerte point faible -->
+        <div v-if="currentWeakness"
+             style="display:flex;align-items:flex-start;gap:10px;background:#0D0D0D;border:1px solid #FF440033;border-radius:10px;padding:10px 12px;margin-bottom:12px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF9500" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div style="flex:1;min-width:0;">
+                <span style="font-size:0.62rem;color:#FF9500;text-transform:uppercase;letter-spacing:1px;font-weight:700;">À améliorer · {{ currentWeakness.label }}</span>
+                <p style="font-size:0.75rem;color:#999;margin-top:3px;line-height:1.4;">{{ currentWeakness.message }}</p>
+            </div>
+            <Link :href="currentWeakness.href" style="font-size:0.62rem;color:#FF9500;text-decoration:none;flex-shrink:0;margin-top:1px;">→</Link>
+        </div>
+
+        <!-- Détail training modal -->
+        <div v-if="showTrainingDetail && trainingDetail"
+             style="position:fixed;inset:0;z-index:120;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px;">
+            <div style="background:#111;border:1px solid #222;border-radius:14px;max-width:420px;width:100%;padding:16px 18px;color:#F0F0F0;box-shadow:0 20px 60px rgba(0,0,0,0.4);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <div style="font-size:0.82rem;text-transform:uppercase;letter-spacing:1px;color:#888;">Détail entraînement</div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <button @click="showTrainingHelp = !showTrainingHelp"
+                                style="border:1px solid #2a2a2a;background:#1a1a1a;color:#aaa;padding:6px 10px;border-radius:8px;font-size:0.7rem;cursor:pointer;">
+                            {{ showTrainingHelp ? 'Masquer aides' : 'Aides' }}
+                        </button>
+                        <button @click="showTrainingDetail = false"
+                                style="border:none;background:#222;color:#888;width:28px;height:28px;border-radius:8px;cursor:pointer;">✕</button>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr auto;row-gap:6px;column-gap:12px;font-size:0.9rem;">
+                    <span>Exécution</span><strong>{{ trainingDetail.execution }}/10</strong>
+                    <span>Volume</span><strong>{{ trainingDetail.volume }}/5</strong>
+                    <span>Intensité</span><strong>{{ trainingDetail.intensity }}/5</strong>
+                    <span>Progression</span><strong>{{ trainingDetail.progression }}/5</strong>
+                    <span>Sets faits / prévus</span><strong>{{ trainingDetail.sets?.done_sets ?? 0 }} / {{ trainingDetail.sets?.planned_sets ?? 0 }}</strong>
+                    <span>Volume total</span><strong>{{ trainingDetail.volume_stats?.total_volume ?? 0 }}</strong>
+                </div>
+                <div v-if="showTrainingHelp" style="margin-top:12px;font-size:0.8rem;line-height:1.55;color:#aaa;border-top:1px solid #222;padding-top:12px;display:flex;flex-direction:column;gap:10px;">
+                    <div>
+                        <div style="font-weight:700;color:#f0f0f0;margin-bottom:4px;">Le score entraînement</div>
+                        <div style="font-size:0.72rem;color:#888;">
+                            Noté sur <strong style="color:#ddd;">30 points</strong> · 5 critères. Il ne mesure pas seulement “séance faite” : il regarde la qualité globale.
+                        </div>
+                    </div>
+
+                    <div style="background:#151515;border-radius:10px;padding:10px 12px;color:#aaa;font-size:0.75rem;">
+                        Ce score t’indique où ta séance peut progresser. Un score faible n’est pas une sanction : c’est un repère pour cibler ce qui a manqué.
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:8px;">
+                        <div style="display:flex;gap:10px;align-items:flex-start;background:#161616;border:1px solid #1f1f1f;border-radius:9px;padding:10px 12px;">
+                            <div style="width:30px;height:30px;border-radius:8px;background:#00C97A18;border:1px solid #00C97A33;display:flex;align-items:center;justify-content:center;color:#00c97a;">✓</div>
+                            <div>
+                                <div style="font-weight:700;color:#f0f0f0;">Séance complétée <span style="color:#555;font-weight:400;font-size:0.7rem;">— 10 pts</span></div>
+                                <div style="font-size:0.72rem;color:#777;">Mesure le ratio séries faites / prévues et si tu as bien terminé la séance engagée.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:flex-start;background:#161616;border:1px solid #1f1f1f;border-radius:9px;padding:10px 12px;">
+                            <div style="width:30px;height:30px;border-radius:8px;background:#A78BFA18;border:1px solid #A78BFA33;display:flex;align-items:center;justify-content:center;color:#a78bfa;">▴</div>
+                            <div>
+                                <div style="font-weight:700;color:#f0f0f0;">Volume atteint <span style="color:#555;font-weight:400;font-size:0.7rem;">— 5 pts</span></div>
+                                <div style="font-size:0.72rem;color:#777;">Compare la charge totale (poids × reps) à tes dernières séances similaires.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:flex-start;background:#161616;border:1px solid #1f1f1f;border-radius:9px;padding:10px 12px;">
+                            <div style="width:30px;height:30px;border-radius:8px;background:#FF950018;border:1px solid #FF950033;display:flex;align-items:center;justify-content:center;color:#ff9500;">🔥</div>
+                            <div>
+                                <div style="font-weight:700;color:#f0f0f0;">Effort ressenti <span style="color:#555;font-weight:400;font-size:0.7rem;">— 5 pts</span></div>
+                                <div style="font-size:0.72rem;color:#777;">Basé sur ton RPE global (1–10). Plus tu t’approches de ta limite, plus le score est haut.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:flex-start;background:#161616;border:1px solid #1f1f1f;border-radius:9px;padding:10px 12px;">
+                            <div style="width:30px;height:30px;border-radius:8px;background:#38BDF818;border:1px solid #38BDF833;display:flex;align-items:center;justify-content:center;color:#38bdf8;">📈</div>
+                            <div>
+                                <div style="font-weight:700;color:#f0f0f0;">Progression <span style="color:#555;font-weight:400;font-size:0.7rem;">— 5 pts</span></div>
+                                <div style="font-size:0.72rem;color:#777;">Regarde si tu fais mieux (ou au moins aussi bien) que la dernière séance équivalente.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:10px;align-items:flex-start;background:#161616;border:1px solid #1f1f1f;border-radius:9px;padding:10px 12px;">
+                            <div style="width:30px;height:30px;border-radius:8px;background:#ffffff0a;border:1px solid #ffffff14;display:flex;align-items:center;justify-content:center;color:#ccc;">⏱</div>
+                            <div>
+                                <div style="font-weight:700;color:#f0f0f0;">Discipline <span style="color:#555;font-weight:400;font-size:0.7rem;">— 5 pts</span></div>
+                                <div style="font-size:0.72rem;color:#777;">Synthèse des autres critères : régularité, propreté d’exécution et respect du plan.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="font-size:0.7rem;color:#666;text-align:center;border:1px solid #1e1e1e;border-radius:9px;padding:10px 12px;">
+                        Un score plus bas montre ce qui a limité la séance — utilise-le pour savoir quoi améliorer, pas pour te juger.
+                    </div>
+                </div>
+                <div style="margin-top:10px;font-size:0.75rem;color:#666;">Log #{{ trainingDetail.workout_log_id }} · {{ trainingDetail.started_at ?? '' }}</div>
+            </div>
+        </div>
 
             <!-- Résumé automatique -->
             <p v-if="score.summary" style="font-size:0.78rem;color:#888;line-height:1.5;border-top:1px solid #1E1E1E;padding-top:12px;">
@@ -240,13 +379,11 @@ const hasTrends = computed(() => chartScore.value || chartWeight.value || chartS
                         <div :style="`width:${pct(nutrition.calories_actual, nutrition.calories_target)}%;height:100%;background:#00C97A;border-radius:4px;`"></div>
                     </div>
 
-                    <!-- 4 macros + eau -->
-                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                    <!-- Macros essentiels + eau -->
+                    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
                         <div v-for="macro in [
-                            { label:'Prot.',   actual: nutrition.protein_actual, target: nutrition.protein_target, color:'#007AFF', unit:'g' },
-                            { label:'Glu.',    actual: nutrition.carbs_actual,   target: nutrition.carbs_target,   color:'#FF9500', unit:'g' },
-                            { label:'Lip.',    actual: nutrition.fat_actual,     target: nutrition.fat_target,     color:'#FF4444', unit:'g' },
-                            { label:'Eau',     actual: nutrition.water_actual,   target: nutrition.water_target,   color:'#5AC8FA', unit:'ml' },
+                            { label:'Prot.', actual: nutrition.protein_actual,  target: nutrition.protein_target,  color:'#007AFF', unit:'g' },
+                            { label:'Eau',   actual: nutrition.water_actual,    target: nutrition.water_target,    color:'#5AC8FA', unit:'ml' },
                         ]" :key="macro.label" v-show="macro.label !== 'Eau' || nutrition.water_target">
                             <div>
                                 <p style="font-size:0.55rem;color:#555;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:3px;">{{ macro.label }}</p>
@@ -490,6 +627,32 @@ const hasTrends = computed(() => chartScore.value || chartWeight.value || chartS
             </Link>
         </div>
 
+        <!-- Pop-up info pondérations -->
+        <transition name="fade">
+            <div v-if="showWeightsInfo"
+                 style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:120;display:flex;align-items:center;justify-content:center;padding:20px;">
+                <div style="background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:18px;max-width:360px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.35);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                        <div style="font-weight:700;font-size:1rem;">Comment le score est réparti</div>
+                        <button @click="showWeightsInfo = false"
+                                style="background:#1a1a1a;border:none;color:#777;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;justify-content:center;">
+                            ✕
+                        </button>
+                    </div>
+                    <ul style="list-style:none;padding:0;margin:0 0 12px 0;font-size:0.85rem;color:#ccc;line-height:1.6;">
+                        <li>Entraînement : {{ weightsText.training }}%</li>
+                        <li>Nutrition : {{ weightsText.nutrition }}%</li>
+                        <li>Sommeil : {{ weightsText.recovery }}%</li>
+                        <li>Activité : {{ weightsText.activity }}%</li>
+                        <li>Habitudes : {{ weightsText.habit }}%</li>
+                    </ul>
+                    <p style="font-size:0.8rem;color:#777;margin:0;">
+                        Si une donnée manque, son poids est redistribué aux autres pour rester à 100%.
+                    </p>
+                </div>
+            </div>
+        </transition>
+
     </AppLayout>
 </template>
 
@@ -507,3 +670,4 @@ const hasTrends = computed(() => chartScore.value || chartWeight.value || chartS
     50%       { opacity: 0.4; transform: scale(0.75); }
 }
 </style>
+

@@ -17,6 +17,7 @@ const props = defineProps({
 });
 
 // ── Compléments ────────────────────────────────────────────────
+const exercisesLink = '/exercises';
 const suppOpen = ref(true);
 const suppForm = useForm({ name: '' });
 
@@ -159,6 +160,8 @@ function formatDate(dateStr) {
     if (!dateStr) return '';
     return new Date(dateStr).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' });
 }
+
+
 </script>
 
 <template>
@@ -541,11 +544,13 @@ function formatDate(dateStr) {
 
                         <div v-for="entry in historyPanel.data.filter(e => e.sets?.some(s => s.done))" :key="entry.id"
                              style="background:#161616;border-radius:12px;padding:14px;border:1px solid #1a1a1a;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                                <span style="font-weight:600;font-size:0.88rem;">{{ formatDate(entry.log?.started_at) }}</span>
-                                <span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:#1a1a1a;color:#666;text-transform:uppercase;letter-spacing:1px;">
-                                    {{ entry.log?.session?.name ?? '—' }}
-                                </span>
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                                <div style="display:flex;flex-direction:column;gap:4px;">
+                                    <span style="font-weight:600;font-size:0.88rem;">{{ formatDate(entry.log?.started_at) }}</span>
+                                    <span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:#1a1a1a;color:#666;text-transform:uppercase;letter-spacing:1px;">
+                                        {{ entry.log?.session?.name ?? '—' }}
+                                    </span>
+                                </div>
                             </div>
 
                             <div v-if="entry.sets?.filter(s => s.done).length" style="display:flex;flex-direction:column;gap:4px;">
@@ -565,6 +570,14 @@ function formatDate(dateStr) {
                 </div>
             </div>
         </transition>
+
+        <!-- Bouton exercices -->
+        <div style="padding:14px 0;margin-top:12px;">
+            <Link :href="exercisesLink"
+                  style="width:100%;display:block;text-align:center;padding:12px;border-radius:12px;background:#111;border:1px solid #2a2a2a;color:#F0F0F0;font-weight:700;text-decoration:none;letter-spacing:0.5px;">
+                Aller aux exercices
+            </Link>
+        </div>
 
     </AppLayout>
 </template>

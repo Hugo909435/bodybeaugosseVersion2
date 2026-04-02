@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DailyScore;
 use App\Models\WorkoutLog;
 use App\Models\WorkoutLogExercise;
 use App\Models\WorkoutSession;
+use App\Models\Exercise;
+use App\Models\DailyLog;
+use App\Services\DailyScoreService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -115,6 +119,10 @@ class WorkoutLogController extends Controller
         }
 
         $log->load(['exercises.exercise', 'session']);
+        $exercisesLookup = Exercise::orderBy('name')->get(['id', 'name'])->map(fn($e) => [
+            'id'   => $e->id,
+            'name' => $e->name,
+        ]);
 
         // PRs actuels pour chaque exercice de cette séance
         $exerciseIds = $log->exercises->pluck('exercise_id')->unique()->toArray();
@@ -143,6 +151,7 @@ class WorkoutLogController extends Controller
             'prs'              => $prs,
             'coachHints'       => $user->coach_enabled ? $this->computeCoachHints($log) : [],
             'musclesByExercise'=> $musclesByExercise,
+            'exercisesLookup'  => $exercisesLookup,
         ]);
     }
 
@@ -197,17 +206,59 @@ class WorkoutLogController extends Controller
             abort(403);
         }
 
+        $maxOrder = $log->exercises()->max('order') ?? 0;
+
         foreach ($r->exercises ?? [] as $ex) {
-            $log->exercises()->where('id', $ex['id'])->update([
-                'exercise_id'   => $ex['exercise_id'] ?? null,
-                'exercise_name' => $ex['exercise_name'],
-                'sets'          => json_encode($ex['sets']),
-            ]);
+            if (!empty($ex['id'])) {
+                $log->exercises()->where('id', $ex['id'])->update([
+                    'exercise_id'   => $ex['exercise_id'] ?? null,
+                    'exercise_name' => $ex['exercise_name'],
+                    'sets'          => $ex['sets'] ?? [],
+                ]);
+            } else {
+                $maxOrder++;
+                WorkoutLogExercise::create([
+                    'workout_log_id' => $log->id,
+                    'exercise_id'    => $ex['exercise_id'] ?? null,
+                    'exercise_name'  => $ex['exercise_name'] ?? 'Exo libre',
+                    'order'          => $maxOrder,
+                    'sets'           => $ex['sets'] ?? [],
+                    'alternatives'   => [],
+                ]);
+            }
         }
 
-        $log->update(['finished_at' => now()]);
+        $rpe = $r->integer('rpe') ?: null;
+        $log->update(['finished_at' => now(), 'rpe' => $rpe]);
+
+        // Marquer la journée comme jour d'entraînement et recalculer le score
+        $date = $log->started_at->toDateString();
+        $dailyLog = DailyLog::firstOrCreate(
+            ['user_id' => $log->user_id, 'date' => $date],
+            ['training_day' => true]
+        );
+        $dailyLog->updateQuietly(['training_day' => true]);
+
+        app(DailyScoreService::class)->calculateForDate(Auth::user(), $date);
 
         return redirect("/workout-logs/{$log->id}/summary");
+    }
+
+    public function destroy(WorkoutLog $log, DailyScoreService $scoreService)
+    {
+        if ($log->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        $date = $log->started_at?->toDateString() ?? now()->toDateString();
+        $user = Auth::user();
+
+        $log->delete();
+
+        // Recalculer le score du jour pour corriger les stats
+        $scoreService->calculateForDate($user, $date);
+
+        return redirect('/')->with('status', 'Séance supprimée.');
     }
 
     public function summary(WorkoutLog $log)
@@ -280,6 +331,20 @@ class WorkoutLogController extends Controller
             }
         }
 
+        // ── Score entraînement du jour ────────────────────────
+        $dailyScore = DailyScore::where('user_id', Auth::id())
+            ->where('date', $log->started_at->toDateString())
+            ->first();
+
+        $trainingScore = null;
+        if ($dailyScore && $dailyScore->training_score !== null) {
+            $meta = $dailyScore->meta_json ?? [];
+            $trainingScore = [
+                'score'  => $dailyScore->training_score,
+                'detail' => $meta['details']['training'] ?? null,
+            ];
+        }
+
         return Inertia::render('WorkoutLog/Summary', [
             'log'               => $log,
             'user'              => Auth::user(),
@@ -290,6 +355,7 @@ class WorkoutLogController extends Controller
             'muscles'           => $muscles,
             'musclesByExercise' => $musclesByExercise,
             'personalRecords'   => $personalRecords,
+            'trainingScore'     => $trainingScore,
         ]);
     }
 

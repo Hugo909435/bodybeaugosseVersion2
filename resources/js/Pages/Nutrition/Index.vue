@@ -6,10 +6,11 @@ import { useToast } from '@/composables/useToast';
 import { useConfirm } from '@/composables/useConfirm';
 
 const props = defineProps({
-    date:  String,
-    log:   Object,
-    meals: Array,
-    user:  Object,
+    date:             String,
+    log:              Object,
+    meals:            Array,
+    user:             Object,
+    week_cheat_count: Number,
 });
 
 const { toast } = useToast();
@@ -17,18 +18,24 @@ const { openConfirm } = useConfirm();
 
 // ── Date navigation ───────────────────────────────────────────────────────────
 
-const today = new Date().toISOString().slice(0, 10);
+function localDateString(d) {
+    const y  = d.getFullYear();
+    const m  = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${dd}`;
+}
+
+const now   = new Date();
+const today = localDateString(now);
 
 const prevDate = computed(() => {
-    const d = new Date(props.date + 'T00:00:00');
-    d.setDate(d.getDate() - 1);
-    return d.toISOString().slice(0, 10);
+    const [y, m, d] = props.date.split('-').map(Number);
+    return localDateString(new Date(y, m - 1, d - 1));
 });
 
 const nextDate = computed(() => {
-    const d = new Date(props.date + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    const [y, m, d] = props.date.split('-').map(Number);
+    return localDateString(new Date(y, m - 1, d + 1));
 });
 
 const isToday    = computed(() => props.date === today);
@@ -36,8 +43,8 @@ const isFuture   = computed(() => props.date > today);
 
 const displayDate = computed(() => {
     if (isToday.value) return "Aujourd'hui";
-    const d = new Date(props.date + 'T00:00:00');
-    return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const [y, m, d] = props.date.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 });
 
 // ── Macro helpers ─────────────────────────────────────────────────────────────
@@ -45,8 +52,7 @@ const displayDate = computed(() => {
 const hasTargets = computed(() =>
     props.log.calories_target !== null ||
     props.log.protein_target  !== null ||
-    props.log.carbs_target    !== null ||
-    props.log.fat_target      !== null
+    props.log.water_target_ml !== null
 );
 
 function pct(actual, target) {
@@ -59,15 +65,21 @@ function remaining(actual, target) {
     return (target ?? 0) - (actual ?? 0);
 }
 
-const calPct  = computed(() => pct(props.log.actual_calories, props.log.calories_target));
-const protPct = computed(() => pct(props.log.actual_protein,  props.log.protein_target));
-const carbPct = computed(() => pct(props.log.actual_carbs,    props.log.carbs_target));
-const fatPct  = computed(() => pct(props.log.actual_fat,      props.log.fat_target));
+const calPct  = computed(() => props.log.cheat_meal ? 100 : pct(props.log.actual_calories, props.log.calories_target));
+const protPct = computed(() => props.log.cheat_meal ? 100 : pct(props.log.actual_protein,  props.log.protein_target));
 
-const calRemaining  = computed(() => remaining(props.log.actual_calories, props.log.calories_target));
-const protRemaining = computed(() => remaining(props.log.actual_protein,  props.log.protein_target));
-const carbRemaining = computed(() => remaining(props.log.actual_carbs,    props.log.carbs_target));
-const fatRemaining  = computed(() => remaining(props.log.actual_fat,      props.log.fat_target));
+const calRemaining  = computed(() => props.log.cheat_meal ? 0 : remaining(props.log.actual_calories, props.log.calories_target));
+const protRemaining = computed(() => props.log.cheat_meal ? 0 : remaining(props.log.actual_protein,  props.log.protein_target));
+
+
+// Couleurs fixes par macro
+const CAL_COLOR  = '#FF9500';   // orange  — Calories
+const PROT_COLOR = '#A78BFA';   // violet  — Protéines
+const EAU_COLOR  = '#38BDF8';   // bleu    — Eau
+
+function overflowColor(color) {
+    return '#FF4444';
+}
 
 function barColor(pct) {
     if (pct > 110) return '#FF4444';
@@ -89,13 +101,8 @@ const mealFormLoading = ref(false);
 
 const mealForm = useForm({
     date:           props.date,
-    name:           '',
-    eaten_at:       '',
     total_calories: '',
     total_protein:  '',
-    total_carbs:    '',
-    total_fat:      '',
-    notes:          '',
 });
 
 function openAddMeal() {
@@ -108,13 +115,8 @@ function openAddMeal() {
 function openEditMeal(meal) {
     editingMeal.value = meal;
     mealForm.date           = props.date;
-    mealForm.name           = meal.name;
-    mealForm.eaten_at       = meal.eaten_at ?? '';
     mealForm.total_calories = meal.total_calories !== 0 ? meal.total_calories : '';
     mealForm.total_protein  = meal.total_protein  !== 0 ? meal.total_protein  : '';
-    mealForm.total_carbs    = meal.total_carbs    !== 0 ? meal.total_carbs    : '';
-    mealForm.total_fat      = meal.total_fat      !== 0 ? meal.total_fat      : '';
-    mealForm.notes          = meal.notes ?? '';
     showMealSheet.value = true;
 }
 
@@ -131,6 +133,7 @@ function submitMeal() {
             preserveScroll: true,
             onSuccess: () => {
                 toast('Repas modifié');
+                router.reload({ only: ['log', 'meals', 'week_cheat_count'] });
                 closeMealSheet();
             },
         });
@@ -139,6 +142,7 @@ function submitMeal() {
             preserveScroll: true,
             onSuccess: () => {
                 toast('Repas ajouté');
+                router.reload({ only: ['log', 'meals', 'week_cheat_count'] });
                 closeMealSheet();
             },
         });
@@ -148,22 +152,63 @@ function submitMeal() {
 async function deleteMeal(meal) {
     const ok = await openConfirm(
         'Supprimer ce repas',
-        `"${meal.name}" sera supprimé et les totaux du jour recalculés.`,
+        `Ce repas sera supprimé et les totaux du jour recalculés.`,
         'Supprimer'
     );
     if (!ok) return;
 
     router.delete(`/meals/${meal.id}`, {
         preserveScroll: true,
-        onSuccess: () => toast('Repas supprimé', 'error'),
+        onSuccess: () => {
+            toast('Repas supprimé', 'error');
+            router.reload({ only: ['log', 'meals', 'week_cheat_count'] });
+        },
     });
 }
 
 function duplicateMeal(meal) {
     router.post(`/meals/${meal.id}/duplicate`, {}, {
         preserveScroll: true,
-        onSuccess: () => toast('Repas dupliqué'),
+        onSuccess: () => {
+            toast('Repas dupliqué');
+            router.reload({ only: ['log', 'meals', 'week_cheat_count'] });
+        },
     });
+}
+
+// ── Cheat meal ────────────────────────────────────────────────────────────────
+
+const cheatForm = useForm({});
+
+function toggleCheatMeal() {
+    cheatForm.post(`/nutrition/${props.date}/cheat-meal`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            toast(props.log.cheat_meal ? 'Repas plaisir retiré' : 'Repas plaisir activé');
+            closeMealSheet();
+        },
+    });
+}
+
+const cheatWeekLabel = computed(() => {
+    const count = props.week_cheat_count ?? 0;
+    if (count === 0) return 'offert cette semaine';
+    if (count === 1) return '2e = -50pts';
+    return `${count + 1}e = -90pts`;
+});
+
+// ── Water form ───────────────────────────────────────────────────────────────
+
+const waterForm = useForm({ actual_water_ml: '' });
+
+function addWater(ml) {
+    waterForm.actual_water_ml = (props.log.actual_water_ml ?? 0) + ml;
+    waterForm.post(`/nutrition/${props.date}/water`, { preserveScroll: true });
+}
+
+function setWater(ml) {
+    waterForm.actual_water_ml = ml;
+    waterForm.post(`/nutrition/${props.date}/water`, { preserveScroll: true });
 }
 
 // ── Targets form ──────────────────────────────────────────────────────────────
@@ -173,15 +218,13 @@ const showTargetsSheet = ref(false);
 const targetsForm = useForm({
     calories_target: props.log.calories_target ?? '',
     protein_target:  props.log.protein_target  ?? '',
-    carbs_target:    props.log.carbs_target    ?? '',
-    fat_target:      props.log.fat_target      ?? '',
+    water_target_ml: props.log.water_target_ml ?? '',
 });
 
 function openTargets() {
     targetsForm.calories_target = props.log.calories_target ?? '';
     targetsForm.protein_target  = props.log.protein_target  ?? '';
-    targetsForm.carbs_target    = props.log.carbs_target    ?? '';
-    targetsForm.fat_target      = props.log.fat_target      ?? '';
+    targetsForm.water_target_ml = props.log.water_target_ml ?? '';
     showTargetsSheet.value = true;
 }
 
@@ -235,7 +278,7 @@ function submitTargets() {
 
             <div style="display:flex;align-items:baseline;gap:6px;margin-bottom:10px;">
                 <span style="font-family:'Bebas Neue',sans-serif;font-size:2.4rem;letter-spacing:2px;color:#F0F0F0;line-height:1;">
-                    {{ fmt(log.actual_calories) }}
+                    {{ log.cheat_meal && log.calories_target ? fmt(log.calories_target) : fmt(log.actual_calories) }}
                 </span>
                 <span v-if="log.calories_target" style="font-size:0.82rem;color:#555;">
                     / {{ fmt(log.calories_target) }} kcal
@@ -245,11 +288,11 @@ function submitTargets() {
 
             <!-- Progress bar -->
             <div v-if="log.calories_target" style="background:#2a2a2a;border-radius:99px;height:6px;overflow:hidden;margin-bottom:8px;">
-                <div :style="`height:100%;border-radius:99px;width:${calPct}%;background:${barColor(calPct)};transition:width 0.4s ease;`"></div>
+                <div :style="`height:100%;border-radius:99px;width:${calPct}%;background:${calRemaining < 0 ? '#FF4444' : CAL_COLOR};transition:width 0.4s ease;`"></div>
             </div>
 
             <div v-if="log.calories_target" style="display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:0.72rem;color:#555;">{{ calPct }}% de l'objectif</span>
+                <span :style="`font-size:0.72rem;color:${CAL_COLOR};`">{{ calPct }}% de l'objectif</span>
                 <span :style="`font-size:0.72rem;${calRemaining < 0 ? 'color:#FF4444;' : 'color:#555;'}`">
                     {{ calRemaining >= 0 ? `${fmt(calRemaining)} restants` : `${fmt(Math.abs(calRemaining))} de plus` }}
                 </span>
@@ -260,63 +303,119 @@ function submitTargets() {
         </div>
 
         <!-- ── Macros row ──────────────────────────────────────── -->
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
 
             <!-- Protéines -->
             <div style="background:#1E1E1E;border-radius:14px;padding:12px;border:1px solid #2a2a2a;">
-                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:6px;">Protéines</div>
+                <div :style="`font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:${PROT_COLOR};margin-bottom:6px;`">Protéines</div>
                 <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#F0F0F0;line-height:1;">
-                    {{ fmt(log.actual_protein, 1) }}<span style="font-size:0.7rem;color:#555;font-family:'DM Sans',sans-serif;"> g</span>
+                    {{ log.cheat_meal && log.protein_target ? fmt(log.protein_target, 1) : fmt(log.actual_protein, 1) }}<span style="font-size:0.7rem;color:#555;font-family:'DM Sans',sans-serif;"> g</span>
                 </div>
                 <div v-if="log.protein_target" style="background:#2a2a2a;border-radius:99px;height:3px;overflow:hidden;margin-top:6px;">
-                    <div :style="`height:100%;border-radius:99px;width:${protPct}%;background:${barColor(protPct)};`"></div>
+                    <div :style="`height:100%;border-radius:99px;width:${protPct}%;background:${PROT_COLOR};`"></div>
                 </div>
-                <div v-if="log.protein_target" style="font-size:0.6rem;color:#555;margin-top:4px;">/ {{ fmt(log.protein_target, 1) }} g</div>
+                <div v-if="log.protein_target" :style="`font-size:0.6rem;color:${PROT_COLOR};margin-top:4px;opacity:0.6;`">/ {{ fmt(log.protein_target, 1) }} g</div>
             </div>
 
-            <!-- Glucides -->
+            <!-- Eau -->
             <div style="background:#1E1E1E;border-radius:14px;padding:12px;border:1px solid #2a2a2a;">
-                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:6px;">Glucides</div>
+                <div :style="`font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:${EAU_COLOR};margin-bottom:6px;`">Eau</div>
                 <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#F0F0F0;line-height:1;">
-                    {{ fmt(log.actual_carbs, 1) }}<span style="font-size:0.7rem;color:#555;font-family:'DM Sans',sans-serif;"> g</span>
+                    {{ fmt(log.actual_water_ml) }}<span style="font-size:0.7rem;color:#555;font-family:'DM Sans',sans-serif;"> ml</span>
                 </div>
-                <div v-if="log.carbs_target" style="background:#2a2a2a;border-radius:99px;height:3px;overflow:hidden;margin-top:6px;">
-                    <div :style="`height:100%;border-radius:99px;width:${carbPct}%;background:${barColor(carbPct)};`"></div>
+                <div v-if="log.water_target_ml" style="background:#2a2a2a;border-radius:99px;height:3px;overflow:hidden;margin-top:6px;">
+                    <div :style="`height:100%;border-radius:99px;width:${pct(log.actual_water_ml, log.water_target_ml)}%;background:${EAU_COLOR};`"></div>
                 </div>
-                <div v-if="log.carbs_target" style="font-size:0.6rem;color:#555;margin-top:4px;">/ {{ fmt(log.carbs_target, 1) }} g</div>
-            </div>
-
-            <!-- Lipides -->
-            <div style="background:#1E1E1E;border-radius:14px;padding:12px;border:1px solid #2a2a2a;">
-                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#888;margin-bottom:6px;">Lipides</div>
-                <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:1px;color:#F0F0F0;line-height:1;">
-                    {{ fmt(log.actual_fat, 1) }}<span style="font-size:0.7rem;color:#555;font-family:'DM Sans',sans-serif;"> g</span>
+                <div v-if="log.water_target_ml" :style="`font-size:0.6rem;color:${EAU_COLOR};margin-top:4px;opacity:0.6;`">/ {{ fmt(log.water_target_ml) }} ml</div>
+                <!-- Boutons rapides -->
+                <div style="display:flex;gap:4px;margin-top:8px;">
+                    <button @click="addWater(250)" :disabled="waterForm.processing"
+                            :style="`flex:1;padding:5px 0;border-radius:8px;border:1px solid #2a2a2a;background:#161616;color:${EAU_COLOR};font-size:0.65rem;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;`">
+                        +250
+                    </button>
+                    <button @click="addWater(500)" :disabled="waterForm.processing"
+                            :style="`flex:1;padding:5px 0;border-radius:8px;border:1px solid #2a2a2a;background:#161616;color:${EAU_COLOR};font-size:0.65rem;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;`">
+                        +500
+                    </button>
+                    <button v-if="log.actual_water_ml > 0" @click="setWater(0)" :disabled="waterForm.processing"
+                            style="padding:5px 8px;border-radius:8px;border:1px solid #2a2a2a;background:transparent;color:#444;font-size:0.65rem;cursor:pointer;font-family:'DM Sans',sans-serif;">
+                        ✕
+                    </button>
                 </div>
-                <div v-if="log.fat_target" style="background:#2a2a2a;border-radius:99px;height:3px;overflow:hidden;margin-top:6px;">
-                    <div :style="`height:100%;border-radius:99px;width:${fatPct}%;background:${barColor(fatPct)};`"></div>
-                </div>
-                <div v-if="log.fat_target" style="font-size:0.6rem;color:#555;margin-top:4px;">/ {{ fmt(log.fat_target, 1) }} g</div>
             </div>
 
         </div>
 
-        <!-- ── Résumé restant (si objectifs définis) ───────────── -->
-        <div v-if="hasTargets" style="background:#0A1A0E;border:1px solid #00C97A22;border-radius:14px;padding:12px 14px;margin-bottom:16px;">
-            <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1.5px;color:#00C97A;margin-bottom:8px;">Restant aujourd'hui</div>
-            <div style="display:flex;gap:16px;flex-wrap:wrap;">
-                <span v-if="calRemaining !== null" :style="`font-size:0.78rem;${calRemaining < 0 ? 'color:#FF4444;' : 'color:#888;'}`">
-                    <span style="color:#F0F0F0;font-weight:600;">{{ calRemaining >= 0 ? fmt(calRemaining) : '+' + fmt(Math.abs(calRemaining)) }}</span> kcal
-                </span>
-                <span v-if="protRemaining !== null" :style="`font-size:0.78rem;${protRemaining < 0 ? 'color:#FF4444;' : 'color:#888;'}`">
-                    P: <span style="color:#F0F0F0;font-weight:600;">{{ protRemaining >= 0 ? fmt(protRemaining, 1) : '+' + fmt(Math.abs(protRemaining), 1) }}</span> g
-                </span>
-                <span v-if="carbRemaining !== null" :style="`font-size:0.78rem;${carbRemaining < 0 ? 'color:#FF4444;' : 'color:#888;'}`">
-                    G: <span style="color:#F0F0F0;font-weight:600;">{{ carbRemaining >= 0 ? fmt(carbRemaining, 1) : '+' + fmt(Math.abs(carbRemaining), 1) }}</span> g
-                </span>
-                <span v-if="fatRemaining !== null" :style="`font-size:0.78rem;${fatRemaining < 0 ? 'color:#FF4444;' : 'color:#888;'}`">
-                    L: <span style="color:#F0F0F0;font-weight:600;">{{ fatRemaining >= 0 ? fmt(fatRemaining, 1) : '+' + fmt(Math.abs(fatRemaining), 1) }}</span> g
-                </span>
+        <!-- ── Anneaux restant ─────────────────────────────────── -->
+        <div v-if="hasTargets" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+
+            <!-- Calories -->
+            <div v-if="calRemaining !== null"
+                 style="background:#1E1E1E;border:1px solid #2a2a2a;border-radius:16px;padding:16px 12px;text-align:center;">
+                <div :style="`font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:${CAL_COLOR};margin-bottom:10px;`">Calories</div>
+                <div style="position:relative;width:88px;height:88px;margin:0 auto 10px;">
+                    <svg width="88" height="88" viewBox="0 0 88 88" style="transform:rotate(-90deg);">
+                        <circle cx="44" cy="44" r="36" fill="none" stroke="#2a2a2a" stroke-width="6"/>
+                        <circle cx="44" cy="44" r="36" fill="none"
+                                :stroke="calRemaining < 0 ? '#FF4444' : CAL_COLOR"
+                                stroke-width="6"
+                                stroke-linecap="round"
+                                :stroke-dasharray="226"
+                                :stroke-dashoffset="226 * (1 - Math.min(calPct, 100) / 100)"
+                                style="transition:stroke-dashoffset 0.5s ease;"/>
+                    </svg>
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
+                        <span :style="`font-family:'Bebas Neue',sans-serif;font-size:${calRemaining < 0 ? '0.95rem' : '1.2rem'};letter-spacing:1px;line-height:1;color:${calRemaining < 0 ? '#FF4444' : '#F0F0F0'};`">
+                            {{ calRemaining >= 0 ? fmt(calRemaining) : '+' + fmt(Math.abs(calRemaining)) }}
+                        </span>
+                        <span style="font-size:0.52rem;color:#555;text-transform:uppercase;letter-spacing:0.5px;">kcal</span>
+                    </div>
+                </div>
+                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#555;">
+                    {{ calRemaining >= 0 ? 'Restantes' : 'Surplus' }}
+                </div>
             </div>
+
+            <!-- Protéines -->
+            <div v-if="protRemaining !== null"
+                 style="background:#1E1E1E;border:1px solid #2a2a2a;border-radius:16px;padding:16px 12px;text-align:center;">
+                <div :style="`font-size:0.6rem;text-transform:uppercase;letter-spacing:1.5px;color:${PROT_COLOR};margin-bottom:10px;`">Protéines</div>
+                <div style="position:relative;width:88px;height:88px;margin:0 auto 10px;">
+                    <svg width="88" height="88" viewBox="0 0 88 88" style="transform:rotate(-90deg);">
+                        <circle cx="44" cy="44" r="36" fill="none" stroke="#2a2a2a" stroke-width="6"/>
+                        <circle cx="44" cy="44" r="36" fill="none"
+                                :stroke="protRemaining < 0 ? '#FF4444' : PROT_COLOR"
+                                stroke-width="6"
+                                stroke-linecap="round"
+                                :stroke-dasharray="226"
+                                :stroke-dashoffset="226 * (1 - Math.min(protPct, 100) / 100)"
+                                style="transition:stroke-dashoffset 0.5s ease;"/>
+                    </svg>
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;">
+                        <span :style="`font-family:'Bebas Neue',sans-serif;font-size:${protRemaining < 0 ? '0.95rem' : '1.2rem'};letter-spacing:1px;line-height:1;color:${protRemaining < 0 ? '#FF4444' : '#F0F0F0'};`">
+                            {{ protRemaining >= 0 ? fmt(protRemaining, 1) : '+' + fmt(Math.abs(protRemaining), 1) }}
+                        </span>
+                        <span style="font-size:0.52rem;color:#555;text-transform:uppercase;letter-spacing:0.5px;">grammes</span>
+                    </div>
+                </div>
+                <div style="font-size:0.6rem;text-transform:uppercase;letter-spacing:1px;color:#555;">
+                    {{ protRemaining >= 0 ? 'Restantes' : 'Surplus' }}
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ── Repas plaisir badge ────────────────────────────── -->
+        <div v-if="log.cheat_meal" style="display:flex;align-items:center;gap:12px;background:#1a1000;border:1px solid #FFD70044;border-radius:12px;padding:10px 14px;margin-bottom:12px;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span style="font-size:1rem;">🍕</span>
+                <span style="font-size:0.8rem;color:#FFD700;font-weight:600;">Repas plaisir actif ce jour</span>
+            </div>
+            <button @click="toggleCheatMeal"
+                    :disabled="cheatForm.processing"
+                    style="padding:8px 12px;border-radius:10px;border:1px solid #FFD70066;background:transparent;color:#FFD700;cursor:pointer;font-size:0.78rem;font-weight:700;">
+                Retirer
+            </button>
         </div>
 
         <!-- ── Liste des repas ─────────────────────────────────── -->
@@ -348,12 +447,13 @@ function submitTargets() {
              style="background:#1E1E1E;border-radius:14px;padding:14px;margin-bottom:8px;border:1px solid #2a2a2a;">
 
             <!-- Header -->
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px;">
-                <div style="flex:1;min-width:0;">
-                    <div style="font-weight:600;font-size:0.9rem;color:#F0F0F0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                        {{ meal.name }}
-                    </div>
-                    <div v-if="meal.eaten_at" style="font-size:0.7rem;color:#555;margin-top:1px;">{{ meal.eaten_at }}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;min-width:0;">
+                    <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1px;color:#F0F0F0;">
+                        {{ fmt(meal.total_calories) }} kcal
+                    </span>
+                    <span style="width:1px;height:12px;background:#2a2a2a;"></span>
+                    <span style="font-size:0.72rem;color:#888;">P: <span style="color:#aaa;">{{ fmt(meal.total_protein, 1) }}g</span></span>
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;margin-left:8px;flex-shrink:0;">
                     <button @click="duplicateMeal(meal)" title="Dupliquer"
@@ -377,18 +477,6 @@ function submitTargets() {
                 </div>
             </div>
 
-            <!-- Macros -->
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span style="font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1px;color:#F0F0F0;">
-                    {{ fmt(meal.total_calories) }} kcal
-                </span>
-                <span style="width:1px;height:12px;background:#2a2a2a;"></span>
-                <span style="font-size:0.72rem;color:#888;">P: <span style="color:#aaa;">{{ fmt(meal.total_protein, 1) }}g</span></span>
-                <span style="font-size:0.72rem;color:#888;">G: <span style="color:#aaa;">{{ fmt(meal.total_carbs, 1) }}g</span></span>
-                <span style="font-size:0.72rem;color:#888;">L: <span style="color:#aaa;">{{ fmt(meal.total_fat, 1) }}g</span></span>
-            </div>
-
-            <div v-if="meal.notes" style="font-size:0.72rem;color:#555;margin-top:6px;font-style:italic;">{{ meal.notes }}</div>
         </div>
 
         <!-- ── Navigation croisée (même journée) ──────────────── -->
@@ -425,26 +513,25 @@ function submitTargets() {
                                 {{ editingMeal ? 'Modifier le repas' : 'Nouveau repas' }}
                             </div>
 
-                            <!-- Nom + heure sur la même ligne -->
-                            <div style="display:flex;gap:8px;margin-bottom:10px;">
-                                <div style="flex:1;">
-                                    <label style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Nom *</label>
-                                    <input v-model="mealForm.name"
-                                           type="text"
-                                           placeholder="ex: Déjeuner"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"
-                                           @keydown.enter.prevent="$event.target.blur()"/>
-                                    <div v-if="mealForm.errors.name" style="font-size:0.7rem;color:#FF4444;margin-top:3px;">{{ mealForm.errors.name }}</div>
-                                </div>
-                                <div style="width:80px;">
-                                    <label style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Heure</label>
-                                    <input v-model="mealForm.eaten_at"
-                                           type="time"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.85rem;font-family:'DM Sans',sans-serif;outline:none;"/>
+                            <!-- Repas Plaisir (ajout seulement) -->
+                            <div v-if="!editingMeal" style="margin-bottom:16px;">
+                                    <button @click="toggleCheatMeal"
+                                            :disabled="cheatForm.processing"
+                                            style="width:100%;padding:13px 16px;border-radius:12px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:0.88rem;font-weight:700;transition:all 0.2s;"
+                                            :style="log.cheat_meal
+                                            ? 'background:#1a1000;border:1px solid #FFD70066;color:#FFD700;'
+                                            : 'background:#1a1000;border:1px solid #FFD70044;color:#FFD700;'">
+                                    <span>{{ log.cheat_meal ? '❌ Retirer le repas plaisir' : '🍕 Repas Plaisir' }}</span>
+                                    <span style="font-size:0.68rem;color:#997700;">{{ log.cheat_meal ? 'Actif' : cheatWeekLabel }}</span>
+                                </button>
+                                <div style="display:flex;align-items:center;gap:8px;margin:12px 0;">
+                                    <div style="flex:1;height:1px;background:#2a2a2a;"></div>
+                                    <span style="font-size:0.65rem;color:#444;text-transform:uppercase;letter-spacing:1px;">ou</span>
+                                    <div style="flex:1;height:1px;background:#2a2a2a;"></div>
                                 </div>
                             </div>
 
-                            <!-- Calories seules, grande -->
+                            <!-- Calories -->
                             <div style="margin-bottom:10px;">
                                 <label style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Calories (kcal)</label>
                                 <input v-model="mealForm.total_calories"
@@ -455,44 +542,15 @@ function submitTargets() {
                                        style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;"/>
                             </div>
 
-                            <!-- Macros en 3 colonnes -->
-                            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Prot. (g)</label>
-                                    <input v-model="mealForm.total_protein"
-                                           type="number"
-                                           inputmode="decimal"
-                                           placeholder="0"
-                                           min="0" max="999" step="0.1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Gluc. (g)</label>
-                                    <input v-model="mealForm.total_carbs"
-                                           type="number"
-                                           inputmode="decimal"
-                                           placeholder="0"
-                                           min="0" max="999" step="0.1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Lip. (g)</label>
-                                    <input v-model="mealForm.total_fat"
-                                           type="number"
-                                           inputmode="decimal"
-                                           placeholder="0"
-                                           min="0" max="999" step="0.1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
-                            </div>
-
-                            <!-- Notes -->
+                            <!-- Protéines -->
                             <div style="margin-bottom:18px;">
-                                <label style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Notes (optionnel)</label>
-                                <textarea v-model="mealForm.notes"
-                                          rows="2"
-                                          placeholder="Composition, lieu, ressenti..."
-                                          style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:0.85rem;font-family:'DM Sans',sans-serif;outline:none;resize:none;"></textarea>
+                                <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Protéines (g)</label>
+                                <input v-model="mealForm.total_protein"
+                                       type="number"
+                                       inputmode="decimal"
+                                       placeholder="0"
+                                       min="0" max="999" step="0.1"
+                                       style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;"/>
                             </div>
 
                             <!-- Actions -->
@@ -502,9 +560,9 @@ function submitTargets() {
                                     Annuler
                                 </button>
                                 <button @click="submitMeal"
-                                        :disabled="mealForm.processing || !mealForm.name"
+                                        :disabled="mealForm.processing"
                                         style="flex:2;padding:13px;border-radius:12px;border:none;background:#00C97A;color:#000;font-size:0.9rem;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;"
-                                        :style="(mealForm.processing || !mealForm.name) ? 'opacity:0.4;cursor:not-allowed;' : ''">
+                                        :style="mealForm.processing ? 'opacity:0.4;cursor:not-allowed;' : ''">
                                     {{ mealForm.processing ? '...' : (editingMeal ? 'Enregistrer' : 'Ajouter') }}
                                 </button>
                             </div>
@@ -540,28 +598,20 @@ function submitTargets() {
                                        style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;"/>
                             </div>
 
-                            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:18px;">
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Prot. (g)</label>
-                                    <input v-model="targetsForm.protein_target"
-                                           type="number" inputmode="decimal"
-                                           placeholder="160" min="0" max="999" step="1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Gluc. (g)</label>
-                                    <input v-model="targetsForm.carbs_target"
-                                           type="number" inputmode="decimal"
-                                           placeholder="250" min="0" max="999" step="1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
-                                <div>
-                                    <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Lip. (g)</label>
-                                    <input v-model="targetsForm.fat_target"
-                                           type="number" inputmode="decimal"
-                                           placeholder="70" min="0" max="999" step="1"
-                                           style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 8px;color:#F0F0F0;font-size:0.9rem;font-family:'DM Sans',sans-serif;outline:none;"/>
-                                </div>
+                            <div style="margin-bottom:18px;">
+                                <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Protéines (g)</label>
+                                <input v-model="targetsForm.protein_target"
+                                       type="number" inputmode="decimal"
+                                       placeholder="160" min="0" max="999" step="1"
+                                       style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;"/>
+                            </div>
+
+                            <div style="margin-bottom:18px;">
+                                <label style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#888;display:block;margin-bottom:4px;">Eau (ml)</label>
+                                <input v-model="targetsForm.water_target_ml"
+                                       type="number" inputmode="numeric"
+                                       placeholder="ex: 2500" min="0" max="9999" step="50"
+                                       style="width:100%;background:#2A2A2A;border:1px solid #3a3a3a;border-radius:10px;padding:10px 12px;color:#F0F0F0;font-size:1rem;font-family:'DM Sans',sans-serif;outline:none;"/>
                             </div>
 
                             <div style="display:flex;gap:10px;">

@@ -1,6 +1,6 @@
-<script setup>
+﻿<script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { useForm, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import ProgressChart from '@/Components/ProgressChart.vue';
 import BodyMap from '@/Components/BodyMap.vue';
@@ -11,6 +11,7 @@ const props = defineProps({
     prs:               Object, // { exercise_id: max_weight }
     coachHints:        Object, // { exercise_id: { weight } }
     musclesByExercise: Object, // { exercise_id: ['Pectoraux', 'Triceps', ...] }
+    exercisesLookup:   Array,  // [{id,name}]
 });
 
 const STORAGE_KEY = `bbg_workout_${props.log.id}`;
@@ -46,6 +47,37 @@ const exercises = ref(
         };
     })
 );
+
+
+// ── Ajout d'exercice temporaire ─────────────────────────────
+const addExerciseName = ref('');
+
+function makeExerciseFromLookup(item) {
+    const sets = [1,2,3].map(i => ({ set: i, weight: '', reps: '', done: false }));
+    return {
+        id:            null,
+        exercise_id:   item?.id ?? null,
+        exercise_name: item?.name ?? 'Exercice libre',
+        sets,
+        position_tip:  null,
+        tip:           null,
+        alternatives:  [],
+        _optIdx:       0,
+        _options:      [{ exercise_id: item?.id ?? null, exercise_name: item?.name ?? 'Exercice libre', sets }],
+    };
+}
+
+function addExistingExercise() {
+    const name = addExerciseName.value.trim();
+    if (!name) return;
+    const found = (props.exercisesLookup ?? []).find(e => e.name.toLowerCase() === name.toLowerCase());
+    if (!found) {
+        alert('Choisis un exercice existant dans la liste');
+        return;
+    }
+    exercises.value.push(makeExerciseFromLookup(found));
+    addExerciseName.value = '';
+}
 
 // ── Alternatives ───────────────────────────────────────────────
 function switchAlt(ex, newIdx) {
@@ -269,12 +301,35 @@ function handleVisibilityChange() {
     }
 }
 
-// ── Finish ────────────────────────────────────────────────────
-const form = useForm({});
-function finish() {
+// ── Finish + RPE ─────────────────────────────────────────────
+const form        = useForm({});
+const showRpeModal = ref(false);
+const selectedRpe  = ref(null);
+
+const rpeOptions = [
+    { value: 1,  label: '1',  group: 'Très léger', color: '#4CAF50' },
+    { value: 2,  label: '2',  group: 'Très léger', color: '#4CAF50' },
+    { value: 3,  label: '3',  group: 'Léger',      color: '#8BC34A' },
+    { value: 4,  label: '4',  group: 'Léger',      color: '#8BC34A' },
+    { value: 5,  label: '5',  group: 'Modéré',     color: '#FFD700' },
+    { value: 6,  label: '6',  group: 'Modéré',     color: '#FFD700' },
+    { value: 7,  label: '7',  group: 'Difficile',  color: '#FF9500' },
+    { value: 8,  label: '8',  group: 'Difficile',  color: '#FF9500' },
+    { value: 9,  label: '9',  group: 'Maximum',    color: '#FF4444' },
+    { value: 10, label: '10', group: 'Maximum',    color: '#FF4444' },
+];
+
+function askRpe() {
+    showRpeModal.value = true;
+}
+
+function submitWithRpe(rpe) {
+    selectedRpe.value  = rpe;
+    showRpeModal.value = false;
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
     try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ }
     form.transform(() => ({
+        rpe,
         exercises: exercises.value.map(e => ({
             id:            e.id,
             exercise_id:   e.exercise_id,
@@ -282,6 +337,20 @@ function finish() {
             sets:          e.sets,
         })),
     })).patch(`/workout-logs/${props.log.id}/finish`);
+}
+
+function finish() {
+    askRpe();
+}
+
+const deletePrompt = ref(false);
+function askDelete() { deletePrompt.value = true; }
+function cancelDelete() { deletePrompt.value = false; }
+function confirmDelete() {
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    try { localStorage.removeItem(REST_KEY); } catch (e) { /* ignore */ }
+    deletePrompt.value = false;
+    router.delete(`/workout-logs/${props.log.id}`, { preserveScroll: true });
 }
 
 const sessionColor = computed(() => props.log.session?.color ?? '#00C97A');
@@ -304,21 +373,28 @@ function formatDate(dateStr) {
     if (!dateStr) return '';
     return new Date(dateStr).toLocaleDateString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric' });
 }
+
+
 </script>
 
 <template>
     <AppLayout :user="user">
 
         <!-- ── Header compact ─────────────────────────────── -->
-        <div style="margin-bottom:20px;">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
-                <div style="width:10px;height:10px;border-radius:50%;animation:pulse 2s infinite;"
-                     :style="`background:${sessionColor}`"></div>
-                <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:2px;color:#666;">En cours</span>
+        <div style="margin-bottom:16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+            <div>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+                    <div style="width:10px;height:10px;border-radius:50%;animation:pulse 2s infinite;" :style="`background:${sessionColor}`"></div>
+                    <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:2px;color:#666;">En cours</span>
+                </div>
+                <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;line-height:1;">
+                    {{ log.session?.name ?? 'Séance' }}
+                </h1>
             </div>
-            <h1 style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;line-height:1;">
-                {{ log.session?.name ?? 'Séance' }}
-            </h1>
+            <button @click="askDelete"
+                    style="background:transparent;border:1px solid #442222;color:#ff6666;padding:7px 10px;border-radius:9px;font-weight:700;letter-spacing:0.3px;cursor:pointer;min-width:92px;font-size:0.78rem;line-height:1;align-self:flex-start;">
+                Supprimer
+            </button>
         </div>
 
         <!-- ── Onglets ────────────────────────────────────────── -->
@@ -342,6 +418,21 @@ function formatDate(dateStr) {
         <!-- ── Vue Corps ───────────────────────────────────────── -->
         <div v-if="activeTab === 'corps'" style="margin-bottom:160px;">
             <BodyMap :muscleIntensity="muscleIntensity" />
+        </div>
+
+        <!-- Ajout d'un exercice existant -->
+        <div v-if="activeTab === 'exercices'" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;">
+            <input v-model="addExerciseName"
+                   list="exercise-options"
+                   placeholder="Ajouter un exercice existant"
+                   style="flex:1;background:#111;border:1px solid #222;color:#f0f0f0;border-radius:12px;padding:10px 12px;font-size:0.9rem;" />
+            <datalist id="exercise-options">
+                <option v-for="ex in props.exercisesLookup" :key="ex.id" :value="ex.name"></option>
+            </datalist>
+            <button @click="addExistingExercise"
+                    style="background:#00C97A;color:#000;border:none;padding:10px 14px;border-radius:12px;font-weight:800;letter-spacing:1px;cursor:pointer;">
+                + Exercice
+            </button>
         </div>
 
         <!-- ── Exercices ───────────────────────────────────── -->
@@ -473,18 +564,91 @@ function formatDate(dateStr) {
             </div>
         </transition>
 
-        <!-- ── Barre sticky bas ────────────────────────────── -->
-        <div style="position:fixed;bottom:calc(56px + env(safe-area-inset-bottom,0px));left:0;right:0;padding:10px 14px;background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:12px;z-index:40;">
-            <div style="background:#161616;border:1px solid #2a2a2a;border-radius:12px;padding:10px 16px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
-                <span style="font-size:0.55rem;text-transform:uppercase;letter-spacing:1px;color:#555;">Durée</span>
-                <span style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:#F0F0F0;line-height:1;">{{ elapsed }}</span>
+                <!-- ── Barre sticky bas ────────────────────────────── -->
+        <div style="position:fixed;bottom:calc(56px + env(safe-area-inset-bottom,0px));left:0;right:0;padding:10px 14px;background:rgba(13,13,13,0.96);border-top:1px solid #1e1e1e;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px;flex-wrap:wrap;z-index:40;">
+            <div style="background:#161616;border:1px solid #2a2a2a;border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;min-width:86px;">
+                <span style="font-size:0.5rem;text-transform:uppercase;letter-spacing:1px;color:#777;">Durée</span>
+                <span style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:1.5px;color:#F0F0F0;line-height:1;">{{ elapsed }}</span>
             </div>
-            <button @click="finish" :disabled="form.processing"
-                    style="flex:1;background:#00C97A;color:#000;border:none;padding:14px;border-radius:14px;font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;cursor:pointer;transition:opacity 0.2s;box-shadow:0 0 20px rgba(0,201,122,0.3);"
-                    :style="form.processing ? 'opacity:0.5;cursor:not-allowed' : ''">
-                TERMINER ✓
-            </button>
+            <div style="display:flex;gap:8px;flex:1;justify-content:flex-end;align-items:center;flex-wrap:wrap;">
+                <button @click="finish" :disabled="form.processing"
+                        style="flex:1;background:#00C97A;color:#000;border:none;padding:12px;border-radius:12px;font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:1.8px;cursor:pointer;transition:opacity 0.2s;box-shadow:0 0 16px rgba(0,201,122,0.3);min-width:160px;"
+                        :style="form.processing ? 'opacity:0.5;cursor:not-allowed' : ''">
+                    TERMINER ✓
+                </button>
+            </div>
         </div>
+
+        <!-- ── Modal RPE ──────────────────────────────────── -->
+        <transition name="fade">
+            <div v-if="showRpeModal"
+                 style="position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:90;display:flex;align-items:flex-end;justify-content:center;"
+                 @click.self="showRpeModal = false">
+                <div style="background:#1E1E1E;border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));border-top:1px solid #2a2a2a;">
+                    <div style="width:36px;height:4px;background:#444;border-radius:2px;margin:0 auto 20px;"></div>
+
+                    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;color:#F0F0F0;margin-bottom:4px;">
+                        Comment était l'effort ?
+                    </div>
+                    <div style="font-size:0.75rem;color:#888;line-height:1.5;margin-bottom:6px;">
+                        <span style="color:#F0F0F0;font-weight:700;">RPE</span> — Rate of Perceived Exertion :
+                        c'est une note de <strong style="color:#F0F0F0;">ressenti d'effort</strong> de 1 à 10.
+                    </div>
+                    <div style="display:flex;gap:6px;margin-bottom:16px;">
+                        <div style="flex:1;background:#00C97A18;border:1px solid #00C97A33;border-radius:8px;padding:7px 8px;font-size:0.62rem;color:#00C97A;line-height:1.4;">
+                            <strong>1–4</strong><br>Léger, récupération
+                        </div>
+                        <div style="flex:1;background:#FF950018;border:1px solid #FF950033;border-radius:8px;padding:7px 8px;font-size:0.62rem;color:#FF9500;line-height:1.4;">
+                            <strong>5–7</strong><br>Modéré à intense
+                        </div>
+                        <div style="flex:1;background:#FF444418;border:1px solid #FF444433;border-radius:8px;padding:7px 8px;font-size:0.62rem;color:#FF4444;line-height:1.4;">
+                            <strong>8–10</strong><br>Très dur, max
+                        </div>
+                    </div>
+
+                    <!-- Grille 5×2 -->
+                    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px;">
+                        <button v-for="opt in rpeOptions" :key="opt.value"
+                                @click="submitWithRpe(opt.value)"
+                                style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;border-radius:12px;border:1.5px solid transparent;cursor:pointer;transition:all 0.15s;"
+                                :style="`background:${opt.color}15;border-color:${opt.color}44;`">
+                            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.4rem;line-height:1;"
+                                  :style="`color:${opt.color};`">{{ opt.label }}</span>
+                            <span style="font-size:0.5rem;text-transform:uppercase;letter-spacing:0.5px;margin-top:3px;"
+                                  :style="`color:${opt.color};opacity:0.7;`">{{ opt.group }}</span>
+                        </button>
+                    </div>
+
+                    <button @click="submitWithRpe(null)"
+                            style="width:100%;padding:12px;border-radius:12px;border:1px solid #2a2a2a;background:transparent;color:#444;font-size:0.8rem;cursor:pointer;font-family:'DM Sans',sans-serif;">
+                        Passer sans noter
+                    </button>
+                </div>
+            </div>
+        </transition>
+
+        <!-- Pop-up confirmation suppression -->
+        <transition name="fade">
+            <div v-if="deletePrompt"
+                 style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:80;display:flex;align-items:center;justify-content:center;padding:20px;">
+                <div style="background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:18px;max-width:320px;width:100%;box-shadow:0 20px 40px rgba(0,0,0,0.35);">
+                    <div style="font-weight:700;font-size:1rem;margin-bottom:6px;">Supprimer la séance ?</div>
+                    <p style="font-size:0.85rem;color:#ccc;line-height:1.5;margin-bottom:14px;">
+                        Elle sera retirée de tes stats et du score du jour.
+                    </p>
+                    <div style="display:flex;gap:10px;justify-content:flex-end;">
+                        <button @click="cancelDelete"
+                                style="background:transparent;border:1px solid #2a2a2a;color:#ccc;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer;">
+                            Annuler
+                        </button>
+                        <button @click="confirmDelete"
+                                style="background:#3a1313;border:1px solid #5a1b1b;color:#ff7777;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer;">
+                            Supprimer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </transition>
 
         <!-- ── Overlay historique ──────────────────────────── -->
         <transition name="fade">
@@ -542,11 +706,13 @@ function formatDate(dateStr) {
                         <div v-for="entry in historyPanel.data.filter(e => e.sets?.some(s => s.done))" :key="entry.id"
                              style="background:#161616;border-radius:12px;padding:14px;border:1px solid #1a1a1a;">
 
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                                <span style="font-weight:600;font-size:0.88rem;">{{ formatDate(entry.log?.started_at) }}</span>
-                                <span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:#1a1a1a;color:#666;text-transform:uppercase;letter-spacing:1px;">
-                                    {{ entry.log?.session?.name ?? '—' }}
-                                </span>
+                            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                                <div style="display:flex;flex-direction:column;gap:4px;">
+                                    <span style="font-weight:600;font-size:0.88rem;">{{ formatDate(entry.log?.started_at) }}</span>
+                                    <span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:#1a1a1a;color:#666;text-transform:uppercase;letter-spacing:1px;">
+                                        {{ entry.log?.session?.name ?? '—' }}
+                                    </span>
+                                </div>
                             </div>
 
                             <div v-if="entry.sets?.filter(s => s.done).length" style="display:flex;flex-direction:column;gap:6px;">
@@ -615,3 +781,6 @@ input[type=number]::-webkit-outer-spin-button { opacity:1; }
 }
 @keyframes spin { to { transform:rotate(360deg); } }
 </style>
+
+
+

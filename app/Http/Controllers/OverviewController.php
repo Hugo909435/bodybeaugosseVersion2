@@ -145,6 +145,34 @@ class OverviewController extends Controller
         // ── Point faible du jour ─────────────────────────────────
         $weakness = $this->detectWeakness($score, $today, $log, $recovery, $habits);
 
+        // Préparer les messages par dimension pour l'UI (sélection manuelle)
+        $weaknesses = [];
+        foreach (['training', 'nutrition', 'recovery', 'activity', 'habit'] as $key) {
+            $val = $score->{$key . '_score'};
+            if ($val === null) {
+                continue;
+            }
+            $weaknesses[$key] = [
+                'key'     => $key,
+                'label'   => [
+                    'training'  => 'Entraînement',
+                    'nutrition' => 'Nutrition',
+                    'recovery'  => 'Sommeil',
+                    'activity'  => 'Activité',
+                    'habit'     => 'Habitudes',
+                ][$key],
+                'score'   => $val,
+                'message' => $this->weaknessMessage($key, $log, $recovery, $habits),
+                'href'    => [
+                    'training'  => '/',
+                    'nutrition' => "/nutrition/{$today}",
+                    'recovery'  => "/body/{$today}",
+                    'activity'  => "/body/{$today}",
+                    'habit'     => "/habits/{$today}",
+                ][$key],
+            ];
+        }
+
         // ── Tendances 7 jours (graphiques) ───────────────────────
         $from7 = now()->subDays(6)->toDateString();
 
@@ -186,6 +214,7 @@ class OverviewController extends Controller
                 'avg7'      => $avg7 !== null ? (int) round($avg7) : null,
                 'avg30'     => $avg30 !== null ? (int) round($avg30) : null,
             ],
+            'meta'   => $score->meta_json,
 
             'nutrition' => $nutrition,
             'activity'  => $activity,
@@ -194,6 +223,7 @@ class OverviewController extends Controller
             'habits'    => $habits,
             'workout'   => $workout,
             'weakness'  => $weakness,
+            'weaknesses'=> $weaknesses,
 
             'trends' => [
                 'scores'  => $trendScores,
@@ -263,20 +293,58 @@ class OverviewController extends Controller
         array        $habits
     ): string {
         return match ($key) {
-            'training' => 'Séance prévue aujourd\'hui non réalisée.',
+            'training' => (function () {
+                $todayLog = WorkoutLog::where('user_id', Auth::id())
+                    ->whereDate('started_at', now()->toDateString())
+                    ->orderByDesc('started_at')
+                    ->first();
+
+                if (! $todayLog) {
+                    return 'Aucune séance enregistrée aujourd’hui.';
+                }
+
+                if ($todayLog->finished_at === null) {
+                    return 'Séance en cours ou non terminée.';
+                }
+
+                return 'Séance terminée mais volume/intensité faibles.';
+            })(),
 
             'nutrition' => (function () use ($log) {
                 if (! $log || ! $log->calories_target) {
-                    return 'Aucun objectif calorique défini — ajoute tes repas.';
+                    return 'Aucun objectif défini — ajoute tes repas.';
                 }
-                $actual  = (int) ($log->actual_calories ?? 0);
-                $target  = (int) $log->calories_target;
-                $restant = $target - $actual;
-                if ($restant > 0) {
-                    return "Il reste {$restant} kcal à consommer ({$actual} / {$target} kcal).";
+                $cal = [
+                    'actual' => (int) ($log->actual_calories ?? 0),
+                    'target' => (int) $log->calories_target,
+                ];
+                $prot = [
+                    'actual' => (float) ($log->actual_protein ?? 0),
+                    'target' => (float) ($log->protein_target ?? 0),
+                ];
+
+                $needCal  = $cal['target'] > 0 && $cal['actual'] < $cal['target'] - 50;
+                $needProt = $prot['target'] > 0 && $prot['actual'] < $prot['target'] * 0.9;
+
+                if ($needCal && $needProt) {
+                    $restCal  = $cal['target'] - $cal['actual'];
+                    $restProt = $prot['target'] - $prot['actual'];
+                    return "Manque nutrition : encore {$restCal} kcal et " . round($restProt, 0) . " g de protéines.";
                 }
-                $surplus = $actual - $target;
-                return "Objectif dépassé de {$surplus} kcal ({$actual} / {$target} kcal).";
+
+                if ($needProt) {
+                    $restProt = $prot['target'] - $prot['actual'];
+                    return "Protéines basses : ajoute " . round($restProt, 0) . " g (".round($prot['actual'],0)." / ".round($prot['target'],0)." g).";
+                }
+
+                if ($needCal) {
+                    $restCal  = $cal['target'] - $cal['actual'];
+                    return "Il reste {$restCal} kcal à consommer ({$cal['actual']} / {$cal['target']} kcal).";
+                }
+
+                // Surplus calories
+                $surplus = $cal['actual'] - $cal['target'];
+                return "Objectif dépassé de {$surplus} kcal ({$cal['actual']} / {$cal['target']} kcal).";
             })(),
 
             'recovery' => (function () use ($recovery, $log) {

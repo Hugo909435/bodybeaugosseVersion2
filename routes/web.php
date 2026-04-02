@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\WithingsController;
+use App\Http\Controllers\WithingsWebhookController;
 use App\Http\Controllers\BodyWeightController;
 use App\Http\Controllers\FriendController;
 use App\Http\Controllers\ExerciseController;
@@ -104,6 +106,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/workout-logs/{log}', [WorkoutLogController::class, 'show']);
     Route::patch('/workout-logs/{log}/finish', [WorkoutLogController::class, 'finish']);
     Route::get('/workout-logs/{log}/summary', [WorkoutLogController::class, 'summary']);
+    Route::delete('/workout-logs/{log}', [WorkoutLogController::class, 'destroy']);
     Route::get('/exercises/{exerciseId}/history', [WorkoutLogController::class, 'exerciseHistory']);
 
     Route::get('/overview', [OverviewController::class, 'index']);
@@ -117,7 +120,9 @@ Route::middleware('auth')->group(function () {
     // ─── Nutrition ──────────────────────────────────────────
     Route::get('/nutrition',                         [NutritionController::class, 'today']);
     Route::get('/nutrition/{date}',                  [NutritionController::class, 'show']);
+    Route::post('/nutrition/{date}/water',           [NutritionController::class, 'updateWater']);
     Route::post('/nutrition/{date}/targets',         [NutritionController::class, 'updateTargets']);
+    Route::post('/nutrition/{date}/cheat-meal',        [NutritionController::class, 'toggleCheatMeal']);
     Route::post('/meals',                            [MealController::class, 'store']);
     Route::put('/meals/{meal}',                      [MealController::class, 'update']);
     Route::delete('/meals/{meal}',                   [MealController::class, 'destroy']);
@@ -131,6 +136,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/body/{date}/recovery',             [BodyController::class, 'upsertRecovery']);
     Route::delete('/body/{date}/recovery',           [BodyController::class, 'destroyRecovery']);
 
+    // ─── Withings ────────────────────────────────────────────
+    Route::get('/withings',               [WithingsController::class, 'index']);
+    Route::get('/withings/redirect',      [WithingsController::class, 'redirect']);
+    Route::get('/withings/callback',      [WithingsController::class, 'callback']);
+    Route::post('/withings/sync',         [WithingsController::class, 'sync']);
+    Route::delete('/withings/disconnect', [WithingsController::class, 'disconnect']);
+
     // ─── Habitudes ───────────────────────────────────────────
     // Les routes fixes avant les routes paramétrées pour éviter les conflits
     Route::post('/habits/log/check-all',             [HabitController::class, 'checkAll']);
@@ -143,6 +155,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/habits/{habit}/active',            [HabitController::class, 'toggleActive']);
     Route::post('/habits/{habit}/log',               [HabitController::class, 'toggleLog']);
 });
+
+// ─── Withings Webhook ──────────────────────────────────────
+// Pas de middleware 'auth' : Withings appelle cette route sans session.
+// Sécurisé via le secret en query param vérifié dans le controller.
+Route::post('/withings/webhook', [WithingsWebhookController::class, 'handle']);
 
 // ─── Auth ──────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {

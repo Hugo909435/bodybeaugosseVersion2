@@ -10,8 +10,14 @@ class SettingsController extends Controller
 {
     public function index()
     {
+        $withingsAccount = Auth::user()->withingsAccount;
+
         return Inertia::render('Settings', [
-            'user' => Auth::user(),
+            'user'    => Auth::user(),
+            'withings' => [
+                'connected'    => $withingsAccount !== null,
+                'last_sync_at' => $withingsAccount?->last_sync_at?->toIso8601String(),
+            ],
         ]);
     }
 

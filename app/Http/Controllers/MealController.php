@@ -13,32 +13,26 @@ class MealController extends Controller
     {
         $validated = $request->validate([
             'date'           => ['required', 'date_format:Y-m-d'],
-            'name'           => ['required', 'string', 'max:100'],
-            'eaten_at'       => ['nullable', 'date_format:H:i'],
             'total_calories' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'total_protein'  => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'total_carbs'    => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'total_fat'      => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'notes'          => ['nullable', 'string', 'max:500'],
         ]);
 
         $log = DailyLog::firstOrCreate(
             ['user_id' => Auth::id(), 'date' => $validated['date']]
         );
 
-        Meal::create([
+        $meal = Meal::create([
             'user_id'        => Auth::id(),
             'daily_log_id'   => $log->id,
-            'name'           => $validated['name'],
-            'eaten_at'       => $validated['eaten_at'] ?? null,
+            'name'           => 'Repas',
             'total_calories' => $validated['total_calories'] ?? 0,
             'total_protein'  => $validated['total_protein']  ?? 0,
-            'total_carbs'    => $validated['total_carbs']    ?? 0,
-            'total_fat'      => $validated['total_fat']      ?? 0,
-            'notes'          => $validated['notes']          ?? null,
+            'total_carbs'    => 0,
+            'total_fat'      => 0,
         ]);
 
-        // MealObserver a déjà recalculé les totaux du DailyLog
+        // Forcer la resynchro au cas où l'observer ne se déclenche pas (SSE/queue désactivée)
+        $log->syncNutritionFromMeals();
 
         return redirect("/nutrition/{$validated['date']}");
     }
@@ -48,26 +42,18 @@ class MealController extends Controller
         abort_if($meal->user_id !== Auth::id(), 403);
 
         $validated = $request->validate([
-            'name'           => ['required', 'string', 'max:100'],
-            'eaten_at'       => ['nullable', 'date_format:H:i'],
             'total_calories' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'total_protein'  => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'total_carbs'    => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'total_fat'      => ['nullable', 'numeric', 'min:0', 'max:999'],
-            'notes'          => ['nullable', 'string', 'max:500'],
         ]);
 
         $date = $meal->dailyLog->date->format('Y-m-d');
 
         $meal->update([
-            'name'           => $validated['name'],
-            'eaten_at'       => $validated['eaten_at'] ?? null,
             'total_calories' => $validated['total_calories'] ?? 0,
             'total_protein'  => $validated['total_protein']  ?? 0,
-            'total_carbs'    => $validated['total_carbs']    ?? 0,
-            'total_fat'      => $validated['total_fat']      ?? 0,
-            'notes'          => $validated['notes']          ?? null,
         ]);
+
+        $meal->dailyLog?->syncNutritionFromMeals();
 
         return redirect("/nutrition/{$date}");
     }
@@ -79,6 +65,8 @@ class MealController extends Controller
         $date = $meal->dailyLog->date->format('Y-m-d');
         $meal->delete();
 
+        $meal->dailyLog?->syncNutritionFromMeals();
+
         return redirect("/nutrition/{$date}");
     }
 
@@ -88,7 +76,7 @@ class MealController extends Controller
 
         $date = $meal->dailyLog->date->format('Y-m-d');
 
-        Meal::create([
+        $newMeal = Meal::create([
             'user_id'        => $meal->user_id,
             'daily_log_id'   => $meal->daily_log_id,
             'name'           => $meal->name . ' (copie)',
@@ -99,6 +87,8 @@ class MealController extends Controller
             'total_fat'      => $meal->total_fat,
             'notes'          => $meal->notes,
         ]);
+
+        $meal->dailyLog?->syncNutritionFromMeals();
 
         return redirect("/nutrition/{$date}");
     }
