@@ -1,10 +1,10 @@
 {
-  "_AppLayout-!~{00i}~.js": {
+  "_AppLayout-!~{00j}~.js": {
     "file": "assets/AppLayout-DLWTgpyZ.css",
-    "src": "_AppLayout-!~{00i}~.js"
+    "src": "_AppLayout-!~{00j}~.js"
   },
-  "_AppLayout-BBw27a-Q.js": {
-    "file": "assets/AppLayout-BBw27a-Q.js",
+  "_AppLayout-BczLBLZS.js": {
+    "file": "assets/AppLayout-BczLBLZS.js",
     "name": "AppLayout",
     "imports": [
       "resources/js/app.js"
@@ -13,15 +13,15 @@
       "assets/AppLayout-DLWTgpyZ.css"
     ]
   },
-  "_BodyMap-BmBYYwaA.js": {
-    "file": "assets/BodyMap-BmBYYwaA.js",
+  "_BodyMap-Bp_dlhnH.js": {
+    "file": "assets/BodyMap-Bp_dlhnH.js",
     "name": "BodyMap",
     "imports": [
       "resources/js/app.js"
     ]
   },
-  "_ProgressChart-CEIA4XOR.js": {
-    "file": "assets/ProgressChart-CEIA4XOR.js",
+  "_ProgressChart-C99oTr1H.js": {
+    "file": "assets/ProgressChart-C99oTr1H.js",
     "name": "ProgressChart",
     "imports": [
       "resources/js/app.js"
@@ -33,70 +33,70 @@
     "isEntry": true
   },
   "resources/js/Pages/Body/Index.vue": {
-    "file": "assets/Index-DL_9yb1f.js",
+    "file": "assets/Index-CnkLNrU1.js",
     "name": "Index",
     "src": "resources/js/Pages/Body/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
       "assets/Index-UEkEYwsi.css"
     ]
   },
   "resources/js/Pages/Exercises/Index.vue": {
-    "file": "assets/Index-BojE4s72.js",
+    "file": "assets/Index-CiACRRoY.js",
     "name": "Index",
     "src": "resources/js/Pages/Exercises/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
       "assets/Index-C22ZphV4.css"
     ]
   },
   "resources/js/Pages/Friends.vue": {
-    "file": "assets/Friends-BSvHgoxZ.js",
+    "file": "assets/Friends-BwZQQBUx.js",
     "name": "Friends",
     "src": "resources/js/Pages/Friends.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ]
   },
   "resources/js/Pages/Habits/Index.vue": {
-    "file": "assets/Index-B7HGHoBw.js",
+    "file": "assets/Index-CElVu7Zp.js",
     "name": "Index",
     "src": "resources/js/Pages/Habits/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
       "assets/Index-CbJuncfz.css"
     ]
   },
   "resources/js/Pages/Home.vue": {
-    "file": "assets/Home-B-VHMNjF.js",
+    "file": "assets/Home-D-E6pJk0.js",
     "name": "Home",
     "src": "resources/js/Pages/Home.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js",
-      "_ProgressChart-CEIA4XOR.js"
+      "_AppLayout-BczLBLZS.js",
+      "_ProgressChart-C99oTr1H.js"
     ],
     "css": [
       "assets/Home-DpZYao0Y.css"
     ]
   },
   "resources/js/Pages/Login.vue": {
-    "file": "assets/Login-Bm2cE9OU.js",
+    "file": "assets/Login-Bdh-r1VH.js",
     "name": "Login",
     "src": "resources/js/Pages/Login.vue",
     "isDynamicEntry": true,
@@ -105,122 +105,132 @@
     ]
   },
   "resources/js/Pages/Nutrition/Index.vue": {
-    "file": "assets/Index-BIxQ_ZO0.js",
+    "file": "assets/Index-Ds2M9PPR.js",
     "name": "Index",
     "src": "resources/js/Pages/Nutrition/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
-      "assets/Index-DOfVacX2.css"
+      "assets/Index-CXf0nlJc.css"
     ]
   },
   "resources/js/Pages/Overview/Index.vue": {
-    "file": "assets/Index-B6amD667.js",
+    "file": "assets/Index-BB5x66Fx.js",
     "name": "Index",
     "src": "resources/js/Pages/Overview/Index.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
-      "assets/Index-4OAeQop1.css"
+      "assets/Index-DwIChYEH.css"
     ]
   },
   "resources/js/Pages/Planning.vue": {
-    "file": "assets/Planning-CgUod4fb.js",
+    "file": "assets/Planning-Dp9XxWs_.js",
     "name": "Planning",
     "src": "resources/js/Pages/Planning.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
       "assets/Planning-BEWr43Bo.css"
     ]
   },
   "resources/js/Pages/Sessions/Form.vue": {
-    "file": "assets/Form-BvreSYOb.js",
+    "file": "assets/Form-Di58tEGX.js",
     "name": "Form",
     "src": "resources/js/Pages/Sessions/Form.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ],
     "css": [
       "assets/Form-C3Z3DSp1.css"
     ]
   },
   "resources/js/Pages/Settings.vue": {
-    "file": "assets/Settings-C2mOYPoV.js",
+    "file": "assets/Settings-sq6xJhDa.js",
     "name": "Settings",
     "src": "resources/js/Pages/Settings.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
     ]
   },
   "resources/js/Pages/Stats.vue": {
-    "file": "assets/Stats-xuZWBetj.js",
+    "file": "assets/Stats-5NMH0ryl.js",
     "name": "Stats",
     "src": "resources/js/Pages/Stats.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js",
-      "_BodyMap-BmBYYwaA.js"
+      "_AppLayout-BczLBLZS.js",
+      "_BodyMap-Bp_dlhnH.js"
     ],
     "css": [
-      "assets/Stats-DE5xPjsa.css"
+      "assets/Stats-BRDUhM5q.css"
     ]
   },
   "resources/js/Pages/Supplements.vue": {
-    "file": "assets/Supplements-CU0lstK8.js",
+    "file": "assets/Supplements-CTE6xlgF.js",
     "name": "Supplements",
     "src": "resources/js/Pages/Supplements.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js"
+      "_AppLayout-BczLBLZS.js"
+    ]
+  },
+  "resources/js/Pages/Withings/Index.vue": {
+    "file": "assets/Index-i0DFzzqo.js",
+    "name": "Index",
+    "src": "resources/js/Pages/Withings/Index.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.js",
+      "_AppLayout-BczLBLZS.js"
     ]
   },
   "resources/js/Pages/WorkoutLog/Active.vue": {
-    "file": "assets/Active-BlJR0Eve.js",
+    "file": "assets/Active-DyConX1I.js",
     "name": "Active",
     "src": "resources/js/Pages/WorkoutLog/Active.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js",
-      "_ProgressChart-CEIA4XOR.js",
-      "_BodyMap-BmBYYwaA.js"
+      "_AppLayout-BczLBLZS.js",
+      "_ProgressChart-C99oTr1H.js",
+      "_BodyMap-Bp_dlhnH.js"
     ],
     "css": [
-      "assets/Active-D8QYM-B9.css"
+      "assets/Active-Di8aSMAH.css"
     ]
   },
   "resources/js/Pages/WorkoutLog/Summary.vue": {
-    "file": "assets/Summary-KlIXvOgh.js",
+    "file": "assets/Summary-DQPyu27K.js",
     "name": "Summary",
     "src": "resources/js/Pages/WorkoutLog/Summary.vue",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.js",
-      "_AppLayout-BBw27a-Q.js",
-      "_BodyMap-BmBYYwaA.js"
+      "_AppLayout-BczLBLZS.js",
+      "_BodyMap-Bp_dlhnH.js"
     ],
     "css": [
-      "assets/Summary-B4hDmgzH.css"
+      "assets/Summary-D3Sos3Ji.css"
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DZ1BlDAP.js",
+    "file": "assets/app-BTvfu0DE.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -238,6 +248,7 @@
       "resources/js/Pages/Settings.vue",
       "resources/js/Pages/Stats.vue",
       "resources/js/Pages/Supplements.vue",
+      "resources/js/Pages/Withings/Index.vue",
       "resources/js/Pages/WorkoutLog/Active.vue",
       "resources/js/Pages/WorkoutLog/Summary.vue"
     ]
